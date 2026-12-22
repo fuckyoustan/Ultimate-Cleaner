@@ -74,7 +74,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .section-note { max-width: 250px; margin: 0; color: var(--muted); font-size: 13px; text-align: right; }
 .level-row { display: grid; gap: 8px; margin-bottom: 14px; }
 .ram-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.file-levels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.file-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .level-button {
     min-height: 46px;
     border: 1px solid var(--line);

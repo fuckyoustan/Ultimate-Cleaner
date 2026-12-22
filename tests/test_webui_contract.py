@@ -18,17 +18,33 @@ class WebUiContractTests(unittest.TestCase):
         self.assertIn("author=@fuckyoustan", MODULE)
         self.assertNotIn("updateJson=", MODULE)
         self.assertIn("Ultimate Cleaner", HTML)
-        self.assertIn("@fuckyoustan", INSTALLER)
+        self.assertIn('grep_prop author "$MODPATH/module.prop"', INSTALLER)
         self.assertIn("/data/adb/modules/UltimateCleaner", SCRIPT)
         self.assertIn("/data/adb/modules/UltimateCleaner", CLEANER_SCRIPTS)
         self.assertIn("/data/adb/modules/InazumaRamCleaner", INSTALLER)
 
     def test_ram_and_file_cleaning_have_independent_levels_and_actions(self):
-        for control_id in ("btn-0", "btn-1", "btn-2", "btn-3", "file-level-0", "file-level-1", "file-level-2", "clean-files"):
+        for control_id in ("btn-0", "btn-1", "btn-2", "btn-3", "file-level-0", "file-level-1", "file-level-2", "file-level-3", "clean-files"):
             with self.subTest(control_id=control_id):
                 self.assertIn(f'id="{control_id}"', HTML)
 
-        self.assertIn("clean_files.sh", SCRIPT)
+        self.assertIn("ultimate-cleaner", SCRIPT)
+        self.assertIn("get-level ${target}", SCRIPT)
+        self.assertIn("set-level ram --level", SCRIPT)
+        self.assertIn("set-level files --level", SCRIPT)
+        self.assertIn("['clean-files', '--level', String(level)]", SCRIPT)
+        self.assertIn("ram --level", SCRIPT)
+        self.assertIn("stop-apps", SCRIPT)
+        self.assertNotIn("clear.sh", SCRIPT)
+        self.assertNotIn("clean_files.sh", SCRIPT)
+
+    def test_extreme_level_warns_about_nomedia_before_cleanup(self):
+        self.assertIn('id="file-level-3"', HTML)
+        self.assertIn("Extreme uses a fixed allowlist", HTML)
+        self.assertIn(".nomedia", SCRIPT)
+        self.assertIn("gallery apps", SCRIPT)
+        self.assertIn("confirm(", SCRIPT)
+        self.assertIn("['clean-files', '--level', String(level)]", SCRIPT)
 
     def test_theme_control_supports_system_light_and_dark_modes(self):
         self.assertIn('id="theme-toggle"', HTML)
