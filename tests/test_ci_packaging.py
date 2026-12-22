@@ -38,14 +38,23 @@ class PackageModuleTests(unittest.TestCase):
 
             with zipfile.ZipFile(output) as archive:
                 names = set(archive.namelist())
+                for name in ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt", "include_list.txt"):
+                    self.assertIn(name, names)
                 self.assertIn("customize.sh", names)
                 self.assertIn("webroot/index.html", names)
                 self.assertNotIn("clean_files.sh", names)
                 self.assertFalse(any(name.startswith("tests/") for name in names))
-                for abi in binaries:
-                    self.assertIn(f"native/{abi}/ultimate-cleaner", names)
-                    mode = archive.getinfo("native/{}/ultimate-cleaner".format(abi)).external_attr >> 16
+                archive_names = {
+                    "arm64-v8a": "system/bin/ultimate-cleaner-arm64",
+                    "armeabi-v7a": "system/bin/ultimate-cleaner-arm",
+                    "x86": "system/bin/ultimate-cleaner-x86",
+                    "x86_64": "system/bin/ultimate-cleaner-x86_64",
+                }
+                for abi, archive_name in archive_names.items():
+                    self.assertIn(archive_name, names)
+                    mode = archive.getinfo(archive_name).external_attr >> 16
                     self.assertTrue(mode & 0o111)
+                self.assertFalse(any(name.startswith("native/") for name in names))
 
     def test_packager_rejects_a_webroot_symlink_and_an_output_inside_source(self):
         from package_module import create_package
@@ -141,6 +150,12 @@ class WorkflowTests(unittest.TestCase):
     def test_workflow_packages_before_single_branch_and_tag_delivery_step(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("refs/tags/v", workflow)
+        build_step = workflow.split("- name: Build API 26 cleaner binaries", 1)[1].split("- name: Validate release tag", 1)[0]
+        for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
+            with self.subTest(abi=abi):
+                self.assertIn(abi, build_step)
+        self.assertIn('args+=(--binary "$abi=$RUNNER_TEMP/cleaner-binaries/$abi/ultimate-cleaner")', workflow)
+        self.assertIn('python tools/package_module.py package --output "$RUNNER_TEMP/UltimateCleaner.zip" "${args[@]}"', workflow)
         package_at = workflow.index("- name: Package successful build")
         delivery_at = workflow.index("- name: Send successful build to Telegram")
         self.assertLess(package_at, delivery_at)

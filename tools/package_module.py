@@ -4,13 +4,21 @@
 import argparse
 from pathlib import Path
 import re
+import shutil
 import stat
+import tempfile
 import zipfile
 
 
 SUPPORTED_ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
 ROOT_FILES = ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt", "include_list.txt")
 REPLACED_SCRIPTS = {"clear.sh", "clear-lite.sh", "clean_files.sh", "force_compact.sh"}
+ABI_BINARY_NAMES = {
+    "arm64-v8a": "ultimate-cleaner-arm64",
+    "armeabi-v7a": "ultimate-cleaner-arm",
+    "x86": "ultimate-cleaner-x86",
+    "x86_64": "ultimate-cleaner-x86_64",
+}
 
 
 def validate_release_tag(tag, module_prop):
@@ -63,20 +71,39 @@ def create_package(source_root, output_path, binaries):
         path = Path(binary)
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"binary for {abi} is missing")
+    webroot = root / "webroot"
+    if webroot.is_symlink() or not webroot.is_dir():
+        raise ValueError("webroot is missing")
+    for path in sorted(webroot.rglob("*")):
+        if path.is_symlink():
+            raise ValueError(f"webroot must not contain symlinks: {path.relative_to(root)}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, "w") as archive:
+    with tempfile.TemporaryDirectory(prefix="ultimate-cleaner-module-") as temporary:
+        staging = Path(temporary)
         for name in ROOT_FILES:
-            _add_file(archive, root / name, name, executable=name in {"customize.sh", "uninstall.sh"})
-        webroot = root / "webroot"
-        if webroot.is_symlink() or not webroot.is_dir():
-            raise ValueError("webroot is missing")
-        for path in sorted(webroot.rglob("*")):
-            if path.is_symlink():
-                raise ValueError(f"webroot must not contain symlinks: {path.relative_to(root)}")
-            if path.is_file():
-                _add_file(archive, path, path.relative_to(root).as_posix())
+            destination = staging / name
+            shutil.copyfile(root / name, destination)
+            if name in {"customize.sh", "uninstall.sh"}:
+                destination.chmod(0o755)
+        shutil.copytree(webroot, staging / "webroot")
+        binary_dir = staging / "system" / "bin"
+        binary_dir.mkdir(parents=True)
         for abi in SUPPORTED_ABIS:
-            _add_file(archive, Path(binaries[abi]), f"native/{abi}/ultimate-cleaner", executable=True)
+            shutil.copyfile(binaries[abi], binary_dir / ABI_BINARY_NAMES[abi])
+            (binary_dir / ABI_BINARY_NAMES[abi]).chmod(0o755)
+        with zipfile.ZipFile(output, "w") as archive:
+            for path in sorted(staging.rglob("*")):
+                if path.is_file():
+                    archive_name = path.relative_to(staging).as_posix()
+                    _add_file(
+                        archive,
+                        path,
+                        archive_name,
+                        executable=(
+                            archive_name in {"customize.sh", "uninstall.sh"}
+                            or archive_name.startswith("system/bin/")
+                        ),
+                    )
     return output
 
 

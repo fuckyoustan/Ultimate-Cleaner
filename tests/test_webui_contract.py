@@ -18,7 +18,7 @@ class WebUiContractTests(unittest.TestCase):
         self.assertIn("author=@fuckyoustan", MODULE)
         self.assertNotIn("updateJson=", MODULE)
         self.assertIn("Ultimate Cleaner", HTML)
-        self.assertIn("@fuckyoustan", INSTALLER)
+        self.assertIn('grep_prop author "$MODPATH/module.prop"', INSTALLER)
         self.assertIn("/data/adb/modules/UltimateCleaner", SCRIPT)
         self.assertIn("/data/adb/modules/UltimateCleaner", CLEANER_SCRIPTS)
         self.assertIn("/data/adb/modules/InazumaRamCleaner", INSTALLER)
