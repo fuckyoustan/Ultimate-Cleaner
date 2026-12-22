@@ -108,6 +108,10 @@ class PackageModuleTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_android_binary_command_check_includes_three_character_commands(self):
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        self.assertIn('strings -n 3 "$binary" | grep -Fx "$command"', workflow)
+
     def test_android_setup_does_not_request_removed_sdk_tools_package(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         android_setup = workflow.split("- name: Install Android NDK", 1)[1].split("- name: Build API 26 cleaner binaries", 1)[0]

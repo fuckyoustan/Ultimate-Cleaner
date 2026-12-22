@@ -65,7 +65,7 @@ jobs:
             esac
             readelf -h "$binary" | grep -F "$expected"
             for command in ram stop-apps clean-files compact get-level set-level; do
-              strings "$binary" | grep -Fx "$command"
+              strings -n 3 "$binary" | grep -Fx "$command"
             done
             mkdir -p "$RUNNER_TEMP/cleaner-binaries/$abi"
             cp "$binary" "$RUNNER_TEMP/cleaner-binaries/$abi/ultimate-cleaner"
