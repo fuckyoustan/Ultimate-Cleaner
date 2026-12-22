@@ -8,6 +8,7 @@ Plan: `2026-12-22-native-cleaner-telegram-ci.md`
 - Task 7: package/Telegram/installer tests passed; final full suite includes 45 tests. `cleaner-test` pushes run build checks without Telegram delivery; main/tag delivery remains gated.
 - Verification: `python -m unittest discover -s tests -v` passed 45 tests; `node --check webroot/script.js` passed; `git diff --check` passed with only Git line-ending notices.
 - Final review: self-review (no subagent tool permitted by harness policy). Workflow secrets are attached only to push-gated main/tag Telegram steps; cleaner-test runs build/test without Telegram delivery. Remaining native compile/runtime concerns are not closed by source inspection.
+- CI run `50988823099` isolated a Playwright failure in the responsive picker test: `.all()` produced index locators while search changed visibility; replaced per-locator bounding boxes with one `evaluate_all` snapshot. Targeted test and fresh full suite passed locally.
 - CI follow-up: GitHub run failed in `test_picker_search_tabs_keyboard_save_and_navigation` because the assertion read `aria-pressed` immediately after Space. Added a browser condition wait and renamed the workflow to `.github/workflows/build.yml` (without duplicating delivery triggers); targeted regression and full Python suite passed locally.
 - Native C verification remains pending: no local compiler/CMake/CTest/NDK, and the C tests have not run.
 - Ruling: preserve the current UI instead of applying the stale measured `design.md` — the approved spec explicitly forbids a redesign.

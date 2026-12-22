@@ -248,8 +248,11 @@ class WebUiBrowserTests(unittest.TestCase):
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
             self.assertTrue(self.page.locator('label[for="app-search"]').is_visible())
             self.page.locator('#app-search').fill('test')
-            for button in self.page.locator('#view-picker button:visible').all():
-                box = button.bounding_box()
+            boxes = self.page.locator('#view-picker button:visible').evaluate_all(
+                '(buttons) => buttons.map(button => { const rect = button.getBoundingClientRect(); return { width: rect.width, height: rect.height }; })'
+            )
+            self.assertTrue(boxes)
+            for box in boxes:
                 self.assertGreaterEqual(box['height'], 44)
                 self.assertGreaterEqual(box['width'], 44)
         self.page.locator('#clear-search-btn').click()
