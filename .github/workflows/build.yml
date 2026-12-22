@@ -40,7 +40,9 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/native-host" --output-on-failure
 
       - name: Install Android NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
       - name: Build API 26 cleaner binaries
         shell: bash

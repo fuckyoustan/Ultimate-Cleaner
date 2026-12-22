@@ -108,6 +108,13 @@ class PackageModuleTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_android_setup_does_not_request_removed_sdk_tools_package(self):
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        android_setup = workflow.split("- name: Install Android NDK", 1)[1].split("- name: Build API 26 cleaner binaries", 1)[0]
+        self.assertIn("uses: android-actions/setup-android@v4", android_setup)
+        self.assertIn("packages: ''", android_setup)
+        self.assertNotIn('sdkmanager "tools"', android_setup)
+
     def test_cleaner_test_branch_runs_build_without_telegram_failure_delivery(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("branches: [main, cleaner-test]", workflow)
