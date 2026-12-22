@@ -1,6 +1,7 @@
 // --- DOM & Path Helpers ---
 const $ = id => document.getElementById(id);
 const MOD_PATH = '/data/adb/modules/UltimateCleaner';
+const CLEANER_PATH = `${MOD_PATH}/ultimate-cleaner`;
 const CORE_PROTECTED = new Set(['android', 'com.android.systemui', 'com.android.phone']);
 const CONFIG_FILES = new Set(['exclude_list.txt', 'include_list.txt']);
 const isPackageName = pkg => /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/.test(pkg);
@@ -101,7 +102,8 @@ function runAction() {
     shellRunning = true;
     startLoader("[⏳] Clearing RAM");
 
-    const proc = spawn("sh", [`${MOD_PATH}/clear.sh`]);
+    const level = document.querySelector('.ram-levels .level-button[aria-pressed="true"]')?.id.split('-')[1] || '0';
+    const proc = spawn(CLEANER_PATH, ['ram', '--level', level]);
     proc.stdout.on('data', appendToOutput);
     proc.stderr.on('data', appendToOutput);
     proc.on('exit', code => {
@@ -111,7 +113,7 @@ function runAction() {
     });
     proc.on('error', () => {
         stopLoader();
-        appendToOutput("[!] Error: Fail to run clear.sh");
+        appendToOutput("[!] Error: Failed to run RAM cleanup");
         shellRunning = false;
     });
 }
@@ -162,26 +164,29 @@ document.addEventListener('DOMContentLoaded', async () => {
             button.setAttribute('aria-pressed', String(selected));
         });
     };
-    const ramSetting = await exec(`sed -n 's/^LVL=//p' ${MOD_PATH}/clear.sh | head -n 1`).catch(() => '0');
-    setLevelState('.ram-levels .level-button', `btn-${Number(ramSetting.trim()) || 0}`);
-    const fileSetting = await exec(`cat ${MOD_PATH}/file_cleaner.conf 2>/dev/null || true`).catch(() => '0');
-    setLevelState('.file-levels .level-button', `file-level-${Number(fileSetting.trim()) || 0}`);
+    const readLevel = async (target, max) => {
+        const value = await exec(`${CLEANER_PATH} get-level ${target}`).catch(() => '0');
+        const parsed = Number(value.trim());
+        return Number.isInteger(parsed) && parsed >= 0 && parsed <= max ? parsed : 0;
+    };
+    setLevelState('.ram-levels .level-button', `btn-${await readLevel('ram', 3)}`);
+    setLevelState('.file-levels .level-button', `file-level-${await readLevel('files', 3)}`);
 
     // Compression level buttons (0-3)
     [0, 1, 2, 3].forEach(i => {
             $(`btn-${i}`)?.addEventListener('click', async () => {
             try {
-                await exec(`sed -i 's/^LVL=.*/LVL=${i}/' ${MOD_PATH}/clear.sh`);
+                await exec(`${CLEANER_PATH} set-level ram --level ${i}`);
                 setLevelState('.ram-levels .level-button', `btn-${i}`);
                 appendToOutput(`[✅] Compression level set to ${i}`);
             } catch (err) { appendToOutput(`[!] Failed to set level: ${err.message}`); }
         });
     });
 
-    [0, 1, 2].forEach(level => {
+    [0, 1, 2, 3].forEach(level => {
         $(`file-level-${level}`)?.addEventListener('click', async () => {
             try {
-                await exec(`echo ${level} > ${MOD_PATH}/file_cleaner.conf`);
+                await exec(`${CLEANER_PATH} set-level files --level ${level}`);
                 setLevelState('.file-levels .level-button', `file-level-${level}`);
                 appendToOutput(`Temporary file cleanup level set to ${level}`);
             } catch (err) { appendToOutput(`[!] Failed to set file level: ${err.message}`); }
@@ -190,9 +195,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     $('clean-files')?.addEventListener('click', () => {
         if (fileCleaning) return;
+        const level = Number(document.querySelector('.file-levels .level-button[aria-pressed="true"]')?.id.split('-')[2] || 0);
+        if (level === 3 && !confirm('Extreme cleanup removes .nomedia files, which can make media in those folders visible in gallery apps. Continue?')) return;
         fileCleaning = true;
         startLoader('Cleaning recognized cache directories');
-        const proc = spawn('sh', [`${MOD_PATH}/clean_files.sh`]);
+        const proc = spawn(CLEANER_PATH, ['clean-files', '--level', String(level)]);
         proc.stdout.on('data', appendToOutput);
         proc.stderr.on('data', appendToOutput);
         proc.on('exit', code => {
@@ -211,8 +218,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('clr-lite-btn')?.addEventListener('click', async () => {
         try {
             startLoader("Killing apps");
-            await exec(`chmod +x ${MOD_PATH}/clear-lite.sh 2>/dev/null || true`);
-            const proc = spawn("sh", [`${MOD_PATH}/clear-lite.sh`]);
+            const proc = spawn(CLEANER_PATH, ['stop-apps']);
             proc.stdout.on('data', appendToOutput);
             proc.stderr.on('data', appendToOutput);
             proc.on('exit', code => {

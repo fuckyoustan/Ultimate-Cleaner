@@ -1,0 +1,140 @@
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+
+class PackageModuleTests(unittest.TestCase):
+    def test_package_contains_module_files_and_all_abi_binaries_only(self):
+        from package_module import create_package
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            (source / "module.prop").write_text("version=v1\nversionCode=1\n", encoding="utf-8")
+            (source / "customize.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (source / "uninstall.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+            (source / "exclude_list.txt").write_text("", encoding="utf-8")
+            (source / "include_list.txt").write_text("", encoding="utf-8")
+            (source / "clean_files.sh").write_text("legacy cleaner", encoding="utf-8")
+            (source / "tests").mkdir()
+            (source / "tests" / "test.py").write_text("test", encoding="utf-8")
+            (source / "webroot").mkdir()
+            (source / "webroot" / "index.html").write_text("web", encoding="utf-8")
+            binaries = {}
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
+                binary = root / f"ultimate-cleaner-{abi}"
+                binary.write_bytes(b"ELF-test")
+                binaries[abi] = binary
+            output = root / "module.zip"
+
+            create_package(source, output, binaries)
+
+            with zipfile.ZipFile(output) as archive:
+                names = set(archive.namelist())
+                self.assertIn("customize.sh", names)
+                self.assertIn("webroot/index.html", names)
+                self.assertNotIn("clean_files.sh", names)
+                self.assertFalse(any(name.startswith("tests/") for name in names))
+                for abi in binaries:
+                    self.assertIn(f"native/{abi}/ultimate-cleaner", names)
+                    mode = archive.getinfo("native/{}/ultimate-cleaner".format(abi)).external_attr >> 16
+                    self.assertTrue(mode & 0o111)
+
+    def test_packager_rejects_a_webroot_symlink_and_an_output_inside_source(self):
+        from package_module import create_package
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "source"
+            (root / "webroot").mkdir(parents=True)
+            for name, value in (("module.prop", "version=v1\nversionCode=1\n"), ("customize.sh", ""), ("uninstall.sh", ""), ("exclude_list.txt", ""), ("include_list.txt", "")):
+                (root / name).write_text(value, encoding="utf-8")
+            target = root / "outside.txt"
+            target.write_text("not package content", encoding="utf-8")
+            link = root / "webroot" / "linked.txt"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable on this host")
+            binaries = {}
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
+                binaries[abi] = Path(temporary) / f"binary-{abi}"
+                binaries[abi].write_bytes(b"ELF")
+            with self.assertRaises(ValueError):
+                create_package(root, root / "generated.zip", binaries)
+
+    def test_packager_rejects_output_path_inside_module_source(self):
+        from package_module import create_package
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "source"
+            (root / "webroot").mkdir(parents=True)
+            for name in ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt", "include_list.txt"):
+                (root / name).write_text("version=v1\nversionCode=1\n", encoding="utf-8")
+            (root / "webroot" / "index.html").write_text("web", encoding="utf-8")
+            binaries = {}
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
+                binaries[abi] = Path(temporary) / f"binary-{abi}"
+                binaries[abi].write_bytes(b"ELF")
+            with self.assertRaises(ValueError):
+                create_package(root, root / "module.zip", binaries)
+
+    def test_release_tag_must_match_module_version(self):
+        from package_module import validate_release_tag
+
+        self.assertEqual(validate_release_tag("v1", "version=v1\nversionCode=1\n"), "v1")
+        for tag in ("v2", "1", "v01", "v1.0"):
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                validate_release_tag(tag, "version=v1\nversionCode=1\n")
+        with self.assertRaises(ValueError):
+            validate_release_tag("v2", "version=v2\nversionCode=1\n")
+
+    def test_test_and_release_captions_identify_version_commit_tests_and_workflow(self):
+        from package_module import make_caption
+
+        test = make_caption("TEST", "v1", "abc123", "12 tests passed", "https://example.test/run/4")
+        release = make_caption("RELEASE", "v1", "abc123", "12 tests passed", "https://example.test/run/4")
+        self.assertIn("v1 | TEST | last commit abc123", test)
+        self.assertIn("v1 | RELEASE | last commit abc123", release)
+        for caption in (test, release):
+            self.assertIn("12 tests passed", caption)
+            self.assertIn("https://example.test/run/4", caption)
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_cleaner_test_branch_runs_build_without_telegram_failure_delivery(self):
+        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        self.assertIn("branches: [main, cleaner-test]", workflow)
+        failure_step = workflow.split("- name: Send failed build status to Telegram", 1)[1]
+        failure_condition = failure_step.split("env:", 1)[0]
+        self.assertIn("github.ref == 'refs/heads/main'", failure_condition)
+
+    def test_workflow_routes_only_successful_main_and_matching_tags_to_zip_delivery(self):
+        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        self.assertIn("refs/heads/main", workflow)
+        self.assertIn("refs/tags/v", workflow)
+        self.assertRegex(workflow, r"if:.*success\(\).*(main|refs/heads/main)")
+        self.assertIn("validate-tag", workflow)
+        self.assertIn("package_module.py", workflow)
+        self.assertIn("send_telegram.py", workflow)
+
+    def test_fork_pull_requests_never_reference_telegram_secrets_in_delivery_steps(self):
+        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        self.assertIn("pull_request", workflow)
+        self.assertRegex(workflow, r"if:.*github\.event_name == 'push'")
+        self.assertIn("python -m pip install playwright", workflow)
+        self.assertIn("python -m playwright install chromium", workflow)
+        self.assertIn("node --check webroot/script.js", workflow)
+        self.assertNotRegex(workflow, r"upload-artifact|create-release|gh release upload")
+        self.assertIn("TELEGRAM_BOT_TOKEN", workflow)
+        self.assertIn("TELEGRAM_CHAT_ID", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

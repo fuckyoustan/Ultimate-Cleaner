@@ -16,14 +16,19 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 
 BRIDGE = r"""
+const persistedLevels = JSON.parse(localStorage.getItem('test-levels') || '{}');
 window.testBridge = { commands: [], spawns: [], throwSpawn: false, exitCode: 0, failSave: false, failSaveFile: '', failPackages: false,
-    label: 'Test app', rawPackages: 'com.test.app\ncom.android.systemui', excludeConfig: '', includeConfig: '', ramLevel: '3', fileLevel: '0', saved: {} };
+    label: 'Test app', rawPackages: 'com.test.app\ncom.android.systemui', excludeConfig: '', includeConfig: '', ramLevel: persistedLevels.ram || '3', fileLevel: persistedLevels.files || '0', saved: {} };
 window.ksu = {
     exec(command, _options, callback) {
         const state = window.testBridge;
         state.commands.push(command);
         let output = '', code = 0, error = '';
-        if (command.startsWith('sed -n')) output = state.ramLevel;
+        if (command.includes('ultimate-cleaner get-level ram')) output = state.ramLevel;
+        else if (command.includes('ultimate-cleaner get-level files')) output = state.fileLevel;
+        else if (command.includes('ultimate-cleaner set-level ram --level ')) { state.ramLevel = command.split('--level ')[1]; localStorage.setItem('test-levels', JSON.stringify({ ram: state.ramLevel, files: state.fileLevel })); }
+        else if (command.includes('ultimate-cleaner set-level files --level ')) { state.fileLevel = command.split('--level ')[1]; localStorage.setItem('test-levels', JSON.stringify({ ram: state.ramLevel, files: state.fileLevel })); }
+        else if (command.startsWith('sed -n')) output = state.ramLevel;
         else if (command.startsWith('cat ') && command.includes('file_cleaner.conf')) output = state.fileLevel;
         else if (command.startsWith("printf '%s' ") && command.includes('_list.txt')) {
             const key = command.includes('exclude_list') ? 'excluded' : 'included';
@@ -94,16 +99,43 @@ class WebUiBrowserTests(unittest.TestCase):
         for level in range(4):
             self.page.locator(f'#btn-{level}').click()
             self.page.wait_for_function(f"document.querySelector('#btn-{level}').getAttribute('aria-pressed') === 'true'")
-        for level in range(3):
+        for level in range(4):
             self.page.locator(f'#file-level-{level}').click()
             self.page.wait_for_function(f"document.querySelector('#file-level-{level}').getAttribute('aria-pressed') === 'true'")
+        self.page.once('dialog', lambda dialog: dialog.accept())
         for selector in ('#fetch', '#clean-files', '#clr-lite-btn'):
             self.page.locator(selector).click()
             self.page.locator('.terminal-loader').wait_for(state='detached')
         spawns = self.page.evaluate('testBridge.spawns')
-        self.assertEqual([item['args'][0].split('/')[-1] for item in spawns], ['clear.sh', 'clean_files.sh', 'clear-lite.sh'])
+        self.assertEqual([item['args'] for item in spawns], [
+            ['ram', '--level', '3'],
+            ['clean-files', '--level', '3'],
+            ['stop-apps'],
+        ])
+        self.assertTrue(all(item['command'].endswith('/ultimate-cleaner') for item in spawns))
         self.page.locator('.clear-terminal').click()
         self.assertEqual(self.page.locator('.output-terminal-content').inner_text(), '')
+
+    def test_extreme_warning_cancel_prevents_cleanup_and_accept_runs_level_three(self):
+        self.page.locator('#file-level-3').click()
+        self.page.once('dialog', lambda dialog: dialog.dismiss())
+        self.page.locator('#clean-files').click()
+        self.assertEqual(self.page.evaluate('testBridge.spawns'), [])
+
+        accepted = []
+        self.page.once('dialog', lambda dialog: (accepted.append(dialog.message), dialog.accept()))
+        self.page.locator('#clean-files').click()
+        self.page.locator('.terminal-loader').wait_for(state='detached')
+        self.assertIn('.nomedia', accepted[0])
+        self.assertIn('gallery', accepted[0].lower())
+        self.assertEqual(self.page.evaluate('testBridge.spawns[0].args'), ['clean-files', '--level', '3'])
+
+    def test_saved_ram_and_file_levels_restore_after_reload(self):
+        self.page.locator('#btn-1').click()
+        self.page.locator('#file-level-2').click()
+        self.page.reload()
+        self.page.wait_for_function("document.querySelector('#btn-1').getAttribute('aria-pressed') === 'true'")
+        self.assertEqual(self.page.locator('#file-level-2').get_attribute('aria-pressed'), 'true')
 
     def test_theme_follows_system_and_persists_override(self):
         self.assertEqual(self.page.locator('html').get_attribute('data-theme'), 'light')

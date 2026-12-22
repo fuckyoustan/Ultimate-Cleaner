@@ -1,0 +1,115 @@
+name: Cleaner test and delivery
+
+on:
+  push:
+    branches: [main, cleaner-test]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium --with-deps
+
+      - name: Check WebUI JavaScript syntax
+        run: node --check webroot/script.js
+
+      - name: Run Python tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Configure and test native cleaner on host
+        run: |
+          cmake -S native -B "$RUNNER_TEMP/native-host" -DBUILD_TESTING=ON
+          cmake --build "$RUNNER_TEMP/native-host" --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/native-host" --output-on-failure
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build API 26 cleaner binaries
+        shell: bash
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          ndk="$ANDROID_HOME/ndk/27.2.12479018"
+          mkdir -p "$RUNNER_TEMP/cleaner-binaries"
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            build="$RUNNER_TEMP/android-$abi"
+            cmake -S native -B "$build" \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-26 -DBUILD_TESTING=OFF
+            cmake --build "$build" --target ultimate-cleaner --parallel 2
+            binary="$build/ultimate-cleaner"
+            case "$abi" in
+              arm64-v8a) expected='AArch64' ;;
+              armeabi-v7a) expected='ARM' ;;
+              x86) expected='Intel 80386' ;;
+              x86_64) expected='Advanced Micro Devices X86-64' ;;
+            esac
+            readelf -h "$binary" | grep -F "$expected"
+            for command in ram stop-apps clean-files compact get-level set-level; do
+              strings "$binary" | grep -Fx "$command"
+            done
+            mkdir -p "$RUNNER_TEMP/cleaner-binaries/$abi"
+            cp "$binary" "$RUNNER_TEMP/cleaner-binaries/$abi/ultimate-cleaner"
+          done
+
+      - name: Validate release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python tools/package_module.py validate-tag "$GITHUB_REF_NAME"
+
+      - name: Package successful build
+        run: |
+          args=()
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            args+=(--binary "$abi=$RUNNER_TEMP/cleaner-binaries/$abi/ultimate-cleaner")
+          done
+          python tools/package_module.py package --output "$RUNNER_TEMP/UltimateCleaner.zip" "${args[@]}"
+
+      - name: Send successful main build to Telegram
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          export VERSION="$(sed -n 's/^version=//p' module.prop)"
+          export WORKFLOW_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          caption="$(python -c 'from tools.package_module import make_caption; import os; print(make_caption("TEST", os.environ["VERSION"], os.environ["GITHUB_SHA"][:12], "Python tests, host CTest, and four Android ABI builds passed", os.environ["WORKFLOW_URL"]))')"
+          python tools/send_telegram.py --document "$RUNNER_TEMP/UltimateCleaner.zip" --caption "$caption"
+
+      - name: Send successful release tag to Telegram
+        if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VERSION: ${{ github.ref_name }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          caption="$(python -c 'from tools.package_module import make_caption; import os; print(make_caption("RELEASE", os.environ["VERSION"], os.environ["GITHUB_SHA"][:12], "Python tests, host CTest, and four Android ABI builds passed", os.environ["WORKFLOW_URL"]))')"
+          python tools/send_telegram.py --document "$RUNNER_TEMP/UltimateCleaner.zip" --caption "$caption"
+
+      - name: Send failed build status to Telegram
+        if: failure() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          kind=TEST
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then kind=RELEASE; fi
+          python tools/send_telegram.py --text "$kind build failed for ${GITHUB_REF_NAME} at ${GITHUB_SHA::12}. No ZIP was sent. ${WORKFLOW_URL}"

@@ -45,15 +45,16 @@
                         <p class="section-kicker">STORAGE</p>
                         <h2 id="file-heading">Temporary files</h2>
                     </div>
-                    <p class="section-note">Only recognized cache locations are touched.</p>
+                    <p class="section-note">Extreme uses a fixed allowlist of diagnostic paths and named previews.</p>
                 </div>
                 <div class="level-row file-levels" role="group" aria-label="Temporary file cleanup level">
                     <button type="button" class="level-button selected" id="file-level-0" aria-pressed="true">Low</button>
                     <button type="button" class="level-button" id="file-level-1" aria-pressed="false">Mid</button>
                     <button type="button" class="level-button" id="file-level-2" aria-pressed="false">High</button>
+                    <button type="button" class="level-button" id="file-level-3" aria-pressed="false">Extreme</button>
                 </div>
                 <button type="button" class="action-button secondary-action" id="clean-files">Clean temporary files</button>
-                <p class="safety-note">Does not remove app data, databases, preferences, downloads, or media.</p>
+                <p class="safety-note">Does not remove app data, databases, preferences, downloads, or media. Removing .nomedia may make media visible in gallery apps.</p>
             </section>
 
             <section class="tools-section" aria-label="Application controls">
