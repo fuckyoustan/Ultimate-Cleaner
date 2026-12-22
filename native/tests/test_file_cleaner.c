@@ -34,6 +34,12 @@ static int contains(const struct test_state *state, const char *path) {
     return 0;
 }
 
+static int contains_type(const struct test_state *state, const char *path, enum cleaner_file_candidate_type type) {
+    for (size_t i = 0; i < state->count; i++)
+        if (strcmp(state->items[i].path, path) == 0 && state->items[i].type == type) return 1;
+    return 0;
+}
+
 static char *physical(struct test_state *state, const char *logical) {
     static char path[PATH_MAX];
     snprintf(path, sizeof(path), "%s%s", state->root, logical);
@@ -115,7 +121,8 @@ int main(void) {
     make_dir(&state, "/storage/emulated/0/DCIM");
     write_file(&state, "/storage/emulated/0/DCIM/.nomedia", "");
     write_file(&state, "/storage/emulated/0/DCIM/preview.thumbnails", "preview");
-    write_file(&state, "/storage/emulated/0/DCIM/.thumbnails", "preview");
+    make_dir(&state, "/storage/emulated/0/DCIM/Camera");
+    write_file(&state, "/storage/emulated/0/DCIM/Camera/.thumbnails", "preview");
     make_dir(&state, "/storage/emulated/0/DCIM/.thumbnails");
     write_file(&state, "/storage/emulated/0/DCIM/.thumbnails/cache", "preview");
     write_file(&state, "/storage/emulated/0/DCIM/ordinary.jpg", "image");
@@ -155,6 +162,8 @@ int main(void) {
     assert(contains(&state, "/storage/emulated/0/DCIM/.nomedia"));
     assert(contains(&state, "/storage/emulated/0/DCIM/preview.thumbnails"));
     assert(contains(&state, "/storage/emulated/0/DCIM/.thumbnails"));
+    assert(contains_type(&state, "/storage/emulated/0/DCIM/Camera/.thumbnails", CLEANER_FILE_DELETE_FILE));
+    assert(contains_type(&state, "/storage/emulated/0/DCIM/.thumbnails", CLEANER_FILE_DELETE_DIRECTORY));
     assert(!contains(&state, "/data/vendor/thermal/config"));
     assert(!contains(&state, "/storage/emulated/0/DCIM/ordinary.jpg"));
     assert(!contains(&state, "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/user.jpg"));
@@ -175,6 +184,7 @@ int main(void) {
     assert(exists(&state, "/data/vendor/thermal/config"));
     assert(!exists(&state, "/storage/emulated/0/DCIM/.nomedia"));
     assert(!exists(&state, "/storage/emulated/0/DCIM/preview.thumbnails"));
+    assert(!exists(&state, "/storage/emulated/0/DCIM/Camera/.thumbnails"));
     assert(!exists(&state, "/storage/emulated/0/DCIM/.thumbnails"));
     assert(exists(&state, "/storage/emulated/0/DCIM/ordinary.jpg"));
     assert(exists(&state, "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/user.jpg"));
