@@ -108,6 +108,18 @@ class PackageModuleTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_successful_push_and_manual_builds_send_zip_but_pull_requests_do_not(self):
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+        self.assertIn("branches: ['**']", workflow)
+        self.assertIn("tags: ['v*']", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        send_step = workflow.split("- name: Send successful build to Telegram", 1)[1].split("- name: Send failed build status to Telegram", 1)[0]
+        self.assertIn("github.event_name == 'push' || github.event_name == 'workflow_dispatch'", send_step)
+        self.assertIn("TELEGRAM_BOT_TOKEN:", send_step)
+        self.assertIn('python tools/send_telegram.py --document "$RUNNER_TEMP/UltimateCleaner.zip"', send_step)
+        self.assertNotIn("name: Send successful main build to Telegram", workflow)
+        self.assertNotIn("name: Send successful release tag to Telegram", workflow)
+
     def test_android_binary_command_check_includes_three_character_commands(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn('strings -n 3 "$binary" | grep -Fx "$command"', workflow)
@@ -119,18 +131,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("packages: ''", android_setup)
         self.assertNotIn('sdkmanager "tools"', android_setup)
 
-    def test_cleaner_test_branch_runs_build_without_telegram_failure_delivery(self):
+    def test_non_main_branch_failures_do_not_send_telegram_status(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
-        self.assertIn("branches: [main, cleaner-test]", workflow)
+        self.assertIn("branches: ['**']", workflow)
         failure_step = workflow.split("- name: Send failed build status to Telegram", 1)[1]
         failure_condition = failure_step.split("env:", 1)[0]
         self.assertIn("github.ref == 'refs/heads/main'", failure_condition)
 
-    def test_workflow_routes_only_successful_main_and_matching_tags_to_zip_delivery(self):
+    def test_workflow_packages_before_single_branch_and_tag_delivery_step(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
-        self.assertIn("refs/heads/main", workflow)
         self.assertIn("refs/tags/v", workflow)
-        self.assertRegex(workflow, r"if:.*success\(\).*(main|refs/heads/main)")
+        package_at = workflow.index("- name: Package successful build")
+        delivery_at = workflow.index("- name: Send successful build to Telegram")
+        self.assertLess(package_at, delivery_at)
+        self.assertIn("if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')", workflow)
         self.assertIn("validate-tag", workflow)
         self.assertIn("package_module.py", workflow)
         self.assertIn("send_telegram.py", workflow)

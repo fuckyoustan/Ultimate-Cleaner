@@ -2,10 +2,11 @@ name: Cleaner test and delivery
 
 on:
   push:
-    branches: [main, cleaner-test]
+    branches: ['**']
     tags: ['v*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -83,26 +84,21 @@ jobs:
           done
           python tools/package_module.py package --output "$RUNNER_TEMP/UltimateCleaner.zip" "${args[@]}"
 
-      - name: Send successful main build to Telegram
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Send successful build to Telegram
+        if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          export VERSION="$(sed -n 's/^version=//p' module.prop)"
+          kind=TEST
+          version="$(sed -n 's/^version=//p' module.prop | tr -d '\r')"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            kind=RELEASE
+            version="$GITHUB_REF_NAME"
+          fi
+          export KIND="$kind" VERSION="$version"
           export WORKFLOW_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          caption="$(python -c 'from tools.package_module import make_caption; import os; print(make_caption("TEST", os.environ["VERSION"], os.environ["GITHUB_SHA"][:12], "Python tests, host CTest, and four Android ABI builds passed", os.environ["WORKFLOW_URL"]))')"
-          python tools/send_telegram.py --document "$RUNNER_TEMP/UltimateCleaner.zip" --caption "$caption"
-
-      - name: Send successful release tag to Telegram
-        if: success() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          VERSION: ${{ github.ref_name }}
-          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          caption="$(python -c 'from tools.package_module import make_caption; import os; print(make_caption("RELEASE", os.environ["VERSION"], os.environ["GITHUB_SHA"][:12], "Python tests, host CTest, and four Android ABI builds passed", os.environ["WORKFLOW_URL"]))')"
+          caption="$(python -c 'from tools.package_module import make_caption; import os; print(make_caption(os.environ["KIND"], os.environ["VERSION"], os.environ["GITHUB_SHA"][:12], "Python tests, host CTest, and four Android ABI builds passed", os.environ["WORKFLOW_URL"]))')"
           python tools/send_telegram.py --document "$RUNNER_TEMP/UltimateCleaner.zip" --caption "$caption"
 
       - name: Send failed build status to Telegram
