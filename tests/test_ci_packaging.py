@@ -109,14 +109,14 @@ class PackageModuleTests(unittest.TestCase):
 
 class WorkflowTests(unittest.TestCase):
     def test_cleaner_test_branch_runs_build_without_telegram_failure_delivery(self):
-        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("branches: [main, cleaner-test]", workflow)
         failure_step = workflow.split("- name: Send failed build status to Telegram", 1)[1]
         failure_condition = failure_step.split("env:", 1)[0]
         self.assertIn("github.ref == 'refs/heads/main'", failure_condition)
 
     def test_workflow_routes_only_successful_main_and_matching_tags_to_zip_delivery(self):
-        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("refs/heads/main", workflow)
         self.assertIn("refs/tags/v", workflow)
         self.assertRegex(workflow, r"if:.*success\(\).*(main|refs/heads/main)")
@@ -125,7 +125,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("send_telegram.py", workflow)
 
     def test_fork_pull_requests_never_reference_telegram_secrets_in_delivery_steps(self):
-        workflow = (ROOT / ".github" / "workflows" / "cleaner.yml").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("pull_request", workflow)
         self.assertRegex(workflow, r"if:.*github\.event_name == 'push'")
         self.assertIn("python -m pip install playwright", workflow)

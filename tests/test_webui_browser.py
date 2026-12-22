@@ -150,6 +150,7 @@ class WebUiBrowserTests(unittest.TestCase):
         row = self.page.locator('.app-item[data-pkg="com.test.app"]')
         row.focus()
         self.page.keyboard.press('Space')
+        self.page.wait_for_function("document.querySelector('.app-item[data-pkg=\\\"com.test.app\\\"]').getAttribute('aria-pressed') === 'true'")
         self.assertEqual(row.get_attribute('aria-pressed'), 'true')
         self.page.locator('#tab-included').click()
         self.assertEqual(self.page.locator('#tab-included').get_attribute('aria-pressed'), 'true')
