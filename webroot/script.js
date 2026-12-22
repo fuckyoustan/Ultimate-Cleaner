@@ -274,13 +274,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // View Switching with URL Hash
     const showView = (target, updateHash = true) => {
         const isPicker = target === 'picker';
+        const wasPicker = !viewPicker.classList.contains('hidden');
         viewHome.classList.toggle('hidden', isPicker);
         viewPicker.classList.toggle('hidden', !isPicker);
         if (updateHash && (window.location.hash === '#picker') !== isPicker) {
             isPicker ? (window.location.hash = 'picker') : history.back();
         }
         window.scrollTo(0, 0);
-        if (isPicker) { searchInput.value = ''; clearSearchBtn.classList.add('hidden'); reloadPickerData(); }
+        if (isPicker && !wasPicker) { searchInput.value = ''; clearSearchBtn.classList.add('hidden'); reloadPickerData(); }
     };
 
     window.addEventListener('hashchange', () => showView(window.location.hash === '#picker' ? 'picker' : 'home', false));

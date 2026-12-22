@@ -95,6 +95,12 @@ class WebUiBrowserTests(unittest.TestCase):
         self.page.locator('#edit-script-btn').click()
         self.page.locator('.app-item[data-pkg="com.test.app"]').wait_for()
 
+    def test_picker_navigation_loads_app_lists_once(self):
+        self.open_picker()
+        self.page.wait_for_function("document.querySelector('.app-item[data-pkg=\"com.test.app\"]') && !document.querySelector('.loading-state')")
+        count = self.page.evaluate("testBridge.commands.filter(command => command.startsWith('pm list packages -3')).length")
+        self.assertEqual(count, 1)
+
     def test_independent_levels_and_all_clean_actions(self):
         for level in range(4):
             self.page.locator(f'#btn-{level}').click()
