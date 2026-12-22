@@ -1,0 +1,7 @@
+id=UltimateCleaner
+name=Ultimate Cleaner
+version=v8
+versionCode=8
+author=@fuckyoustan
+description=Reset ZRAM and Reclaim ZRAM caches (credit to vtools scene source for zram reclamation script)
+banner=webroot/assets/banner.png

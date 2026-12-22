@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light dark">
+    <title>Ultimate Cleaner</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="module" src="script.js"></script>
+</head>
+<body>
+    <div id="view-home" class="page-view">
+        <header class="topbar">
+            <div class="brand-lockup">
+                <h1>Ultimate</h1>
+                <p>Cleaner</p>
+            </div>
+            <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark theme" title="Switch theme">
+                <span class="theme-glyph" aria-hidden="true">◐</span>
+                <span class="theme-label">Dark</span>
+            </button>
+        </header>
+
+        <main class="app-shell">
+            <section class="cleaner-section ram-section" aria-labelledby="ram-heading">
+                <div class="section-heading">
+                    <div>
+                        <p class="section-kicker">MEMORY</p>
+                        <h2 id="ram-heading">RAM cleanup</h2>
+                    </div>
+                    <p class="section-note">Reclaim memory and compact zram.</p>
+                </div>
+                <div class="level-row ram-levels" role="group" aria-label="RAM cleanup level">
+                    <button type="button" class="level-button selected" id="btn-0" aria-pressed="true">Low</button>
+                    <button type="button" class="level-button" id="btn-1" aria-pressed="false">Normal</button>
+                    <button type="button" class="level-button" id="btn-2" aria-pressed="false">High</button>
+                    <button type="button" class="level-button" id="btn-3" aria-pressed="false">Extreme</button>
+                </div>
+                <button type="button" class="action-button" id="fetch">Clean RAM</button>
+            </section>
+
+            <section class="cleaner-section file-section" aria-labelledby="file-heading">
+                <div class="section-heading">
+                    <div>
+                        <p class="section-kicker">STORAGE</p>
+                        <h2 id="file-heading">Temporary files</h2>
+                    </div>
+                    <p class="section-note">Only recognized cache locations are touched.</p>
+                </div>
+                <div class="level-row file-levels" role="group" aria-label="Temporary file cleanup level">
+                    <button type="button" class="level-button selected" id="file-level-0" aria-pressed="true">Low</button>
+                    <button type="button" class="level-button" id="file-level-1" aria-pressed="false">Mid</button>
+                    <button type="button" class="level-button" id="file-level-2" aria-pressed="false">High</button>
+                </div>
+                <button type="button" class="action-button secondary-action" id="clean-files">Clean temporary files</button>
+                <p class="safety-note">Does not remove app data, databases, preferences, downloads, or media.</p>
+            </section>
+
+            <section class="tools-section" aria-label="Application controls">
+                <button type="button" class="tool-row" id="edit-script-btn">
+                    <span><strong>App list</strong><small>Choose apps to protect or stop</small></span>
+                    <span class="row-end" aria-hidden="true">›</span>
+                </button>
+                <div class="kill-row">
+                    <div><strong>Stop selected apps</strong><small>Stops selected apps and reclaims memory</small></div>
+                    <button type="button" class="quiet-button" id="clr-lite-btn">Stop apps</button>
+                </div>
+            </section>
+
+            <section class="terminal" aria-labelledby="terminal-heading">
+                <div class="terminal-heading-row">
+                    <h2 id="terminal-heading">Activity</h2>
+                    <button type="button" class="clear-terminal" aria-label="Clear activity log">Clear log</button>
+                </div>
+                <div class="output-terminal-content" role="log" aria-live="polite" aria-relevant="additions text">
+                    <p class="empty-log">Activity and command output will appear here.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="view-picker" class="page-view hidden">
+        <header class="picker-nav-header">
+            <button type="button" id="btn-back-home" class="btn-back" aria-label="Back to cleaner">‹</button>
+            <div class="picker-title-group">
+                <h2 class="picker-main-title" id="picker-title-text">Excluded Apps</h2>
+                <span class="picker-subtitle" id="selected-count">0 apps selected</span>
+            </div>
+        </header>
+        <nav class="picker-tabs" aria-label="Application list type">
+            <button type="button" class="tab-btn active tab-excluded" id="tab-excluded" aria-pressed="true">Protected</button>
+            <button type="button" class="tab-btn tab-included" id="tab-included" aria-pressed="false">Stop list</button>
+        </nav>
+        <div class="picker-search-bar">
+            <label class="search-label" for="app-search">Search applications</label>
+            <div class="search-input-wrapper">
+                <input type="search" id="app-search" placeholder="Search apps or package names" autocomplete="off" spellcheck="false">
+                <button type="button" id="clear-search-btn" class="btn-clear-search hidden" aria-label="Clear app search">×</button>
+            </div>
+            <button type="button" id="toggle-sys-btn" class="btn-chip" aria-pressed="false">User apps</button>
+        </div>
+        <p id="pull-indicator" class="pull-indicator">Release to sort selected apps to top</p>
+        <div id="app-list-container" class="app-list-container" aria-live="polite">
+            <p class="loading-state">Loading applications...</p>
+        </div>
+        <footer id="picker-actions" class="picker-actions">
+            <button type="button" id="cancel-script" class="quiet-button">Cancel</button>
+            <button type="button" id="save-script" class="action-button">Save app lists</button>
+        </footer>
+    </div>
+</body>
+</html>
