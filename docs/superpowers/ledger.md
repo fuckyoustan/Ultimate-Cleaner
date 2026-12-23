@@ -20,6 +20,6 @@
 - [x] Step 5: Commit.
 
 ### Task 3: Verification & Visual Polish
-- [ ] Step 1: Run complete pytest suite.
-- [ ] Step 2: Capture validation screenshots using Playwright / browser tools.
-- [ ] Step 3: Final commit and summary.
+- [x] Step 1: Run complete pytest suite (52 tests pass).
+- [x] Step 2: Capture validation screenshots using Playwright (light, dark, picker at 1280x900).
+- [x] Step 3: Final commit and summary (commit 9e0715b).
