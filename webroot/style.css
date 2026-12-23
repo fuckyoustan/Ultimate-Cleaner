@@ -190,3 +190,473 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ===========================================
+   MIUIX Component Styles
+   =========================================== */
+
+/* ---- MIUIX Switch (Pill Toggle) ---- */
+.miuix-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 52px;
+    height: 30px;
+    flex-shrink: 0;
+}
+.miuix-switch input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    z-index: 2;
+}
+.miuix-switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: var(--line);
+    transition: background-color .18s cubic-bezier(.2, .8, .2, 1);
+}
+.miuix-switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.12);
+    transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s;
+}
+.miuix-switch input:checked + .miuix-switch-track {
+    background: var(--accent);
+}
+.miuix-switch input:checked + .miuix-switch-track + .miuix-switch-thumb {
+    transform: translateX(22px);
+}
+.miuix-switch input:focus-visible + .miuix-switch-track {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+.miuix-switch input:disabled + .miuix-switch-track {
+    opacity: .5;
+}
+.miuix-switch input:disabled + .miuix-switch-track + .miuix-switch-thumb {
+    box-shadow: none;
+}
+
+/* Dark mode switch refinements */
+:root[data-theme="dark"] .miuix-switch-track {
+    background: var(--surface-muted);
+}
+:root[data-theme="dark"] .miuix-switch input:checked + .miuix-switch-track {
+    background: var(--accent);
+}
+:root[data-theme="dark"] .miuix-switch-thumb {
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 1px 3px rgba(0,0,0,.3);
+}
+
+/* ---- MIUIX Elevated Card ---- */
+.miuix-card {
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 8px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.03);
+    overflow: hidden;
+}
+:root[data-theme="dark"] .miuix-card {
+    box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25);
+    border-color: var(--line);
+}
+
+/* Card variants */
+.miuix-card.section-card {
+    padding: 20px;
+}
+.miuix-card.app-card {
+    padding: 14px 16px;
+}
+
+/* ---- MIUIX Level Buttons (Pill Style) ---- */
+.miuix-level-group {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 420px) {
+    .miuix-level-group { gap: 6px; }
+}
+.miuix-level-btn {
+    position: relative;
+    min-height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background-color .12s, border-color .12s, color .12s, box-shadow .12s;
+}
+.miuix-level-btn:hover:not(:disabled) {
+    background: var(--surface-muted);
+}
+.miuix-level-btn:active:not(:disabled) {
+    transform: scale(.98);
+}
+.miuix-level-btn.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.miuix-level-btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+.miuix-level-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+/* ---- MIUIX Action Buttons ---- */
+.miuix-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    border-radius: 9999px;
+    padding: 11px 20px;
+    font-weight: 700;
+    font-size: 15px;
+    border: none;
+    transition: background-color .12s, box-shadow .12s, filter .12s, transform .06s;
+}
+.miuix-btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+.miuix-btn:active:not(:disabled) {
+    transform: scale(.985);
+}
+.miuix-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+.miuix-btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.miuix-btn-primary:hover:not(:disabled) {
+    filter: brightness(.94);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.miuix-btn-secondary {
+    background: var(--surface-muted);
+    color: var(--text);
+    border: 1px solid var(--line);
+}
+.miuix-btn-secondary:hover:not(:disabled) {
+    background: var(--line);
+}
+.miuix-btn-danger {
+    background: var(--danger);
+    color: var(--surface);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--danger) 35%, transparent);
+}
+.miuix-btn-danger:hover:not(:disabled) {
+    filter: brightness(.94);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.miuix-btn-ghost {
+    background: transparent;
+    color: var(--accent);
+}
+.miuix-btn-ghost:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+/* ---- MIUIX Tabs ---- */
+.miuix-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    gap: 4px;
+}
+.miuix-tab {
+    flex: 1;
+    min-height: 48px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 650;
+    font-size: 14px;
+    padding: 0 16px;
+    transition: color .12s, border-color .12s;
+}
+.miuix-tab:hover:not(.active) {
+    color: var(--text);
+}
+.miuix-tab.active {
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+}
+.miuix-tab:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -2px;
+    border-radius: 8px 8px 0 0;
+}
+
+/* ---- MIUIX Tool Row ---- */
+.miuix-tool-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    transition: background-color .12s, border-color .12s, box-shadow .12s;
+}
+.miuix-tool-row:hover {
+    background: var(--surface-muted);
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+.miuix-tool-row:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.miuix-tool-row .tool-label {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.miuix-tool-row .tool-title {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+}
+.miuix-tool-row .tool-desc {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.miuix-tool-row .tool-end {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.miuix-tool-row.divider-top {
+    border-top: 1px solid var(--line);
+}
+.miuix-tool-row.kill-row {
+    border-top: 1px solid var(--line);
+}
+
+/* ---- MIUIX App Item (Picker) ---- */
+.miuix-app-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    border: none;
+    cursor: pointer;
+    transition: background-color .12s;
+}
+.miuix-app-item:hover {
+    background: var(--surface-muted);
+}
+.miuix-app-item:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+}
+.miuix-app-item.selected-excluded {
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.miuix-app-item.selected-included {
+    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+}
+.miuix-app-item.locked {
+    cursor: not-allowed;
+}
+.miuix-app-item.locked .app-name {
+    color: var(--accent);
+}
+.miuix-app-item.blocked {
+    opacity: .65;
+    cursor: not-allowed;
+}
+.miuix-app-item .app-info {
+    flex: 1;
+    min-width: 0;
+}
+.miuix-app-item .app-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.miuix-app-item .app-name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.miuix-app-item .app-pkg {
+    display: block;
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-size: 12px;
+}
+.miuix-app-item .badge-locked {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* MIUIX Checkbox (Checkbox-style for picker) */
+.miuix-checkbox {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 2px solid var(--muted);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--surface);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    transition: border-color .12s, background-color .12s, color .12s;
+}
+.miuix-app-item.selected-excluded .miuix-checkbox {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+}
+.miuix-app-item.selected-included .miuix-checkbox {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--surface);
+}
+
+/* ---- MIUIX Search Input ---- */
+.miuix-search-input {
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 48px 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 15px;
+    transition: border-color .12s, box-shadow .12s;
+}
+.miuix-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.miuix-search-input::placeholder {
+    color: var(--muted);
+}
+
+/* ---- MIUIX Terminal Output ---- */
+.miuix-terminal {
+    min-height: 104px;
+    max-height: 240px;
+    overflow: auto;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--log);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.6;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    overflow-wrap: anywhere;
+}
+.miuix-terminal p { margin: 0 0 6px; }
+.miuix-terminal .log-entry { white-space: pre-wrap; word-break: break-word; }
+.miuix-terminal .log-info { color: var(--text); }
+.miuix-terminal .log-warn { color: #f59e0b; }
+.miuix-terminal .log-error { color: var(--danger); }
+.miuix-terminal .log-success { color: #22c55e; }
+.miuix-terminal .terminal-loader { color: var(--accent); }
+
+/* ---- MIUIX Section Heading ---- */
+.miuix-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 16px;
+}
+.miuix-section-header .kicker {
+    margin: 0 0 3px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .045em;
+}
+.miuix-section-header h2 {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.25;
+    letter-spacing: -.25px;
+}
+.miuix-section-header .note {
+    max-width: 250px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+}
+
+/* ---- MIUIX Safety Note ---- */
+.miuix-safety-note {
+    margin: 10px 2px 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ---- MIUIX Divider ---- */
+.miuix-divider {
+    height: 1px;
+    background: var(--line);
+    border: none;
+    margin: 0;
+}
+
+/* ---- MIUIX Empty State ---- */
+.miuix-empty {
+    padding: 28px 12px;
+    color: var(--muted);
+    text-align: center;
+    font-size: 14px;
+}
