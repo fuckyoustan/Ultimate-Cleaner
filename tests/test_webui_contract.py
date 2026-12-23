@@ -51,6 +51,12 @@ class WebUiContractTests(unittest.TestCase):
         self.assertIn("prefers-color-scheme: dark", CSS)
         self.assertIn("localStorage", SCRIPT)
 
+    def test_miuix_css_tokens(self):
+        self.assertIn("--page", CSS)
+        self.assertIn("--surface", CSS)
+        self.assertIn("--accent", CSS)
+        self.assertIn("border-radius", CSS)
+
     def test_document_is_zoomable_and_has_application_landmarks(self):
         self.assertIn('<html lang="en">', HTML)
         self.assertNotIn("user-scalable=no", HTML)

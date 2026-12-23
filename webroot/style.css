@@ -11,6 +11,7 @@
     --danger: #b3261e;
     --log: #f8f9fb;
     --focus: #075fc2;
+    --radius: 20px;
 }
 
 :root[data-theme="dark"] {
@@ -18,14 +19,15 @@
     --page: #17191d;
     --surface: #22252a;
     --surface-muted: #30343a;
-    --text: #f1f2f4;
-    --muted: #c0c5ce;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
     --line: #41464f;
     --accent: #8abaff;
     --accent-ink: #14253c;
     --danger: #ffb4ab;
     --log: #1d2024;
     --focus: #a8ccff;
+    --radius: 20px;
 }
 
 * { box-sizing: border-box; }
@@ -59,7 +61,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .theme-toggle, .quiet-button, .clear-terminal, .btn-chip, .btn-back {
     min-height: 44px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     padding: 9px 14px;
@@ -78,7 +80,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .level-button {
     min-height: 46px;
     border: 1px solid var(--line);
-    border-radius: 11px;
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     font-weight: 600;
@@ -88,7 +90,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .action-button {
     min-height: 48px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--accent);
     color: var(--accent-ink);
     padding: 11px 18px;
@@ -115,7 +117,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     overflow: auto;
     padding: 13px 15px;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--log);
     color: var(--text);
     overflow-wrap: anywhere;
@@ -137,7 +139,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .picker-search-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 12px 16px; }
 .search-label { grid-column: 1 / -1; font-size: 13px; font-weight: 600; }
 .search-input-wrapper { position: relative; flex: 1; min-width: 0; }
-#app-search { width: 100%; min-height: 48px; padding: 9px 48px 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--text); }
+#app-search { width: 100%; min-height: 48px; padding: 9px 48px 9px 12px; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface); color: var(--text); }
 .btn-clear-search { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 22px; }
 .btn-chip { padding-inline: 12px; white-space: nowrap; }
 .btn-chip.active { border-color: var(--accent); color: var(--accent); }
