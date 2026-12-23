@@ -3,31 +3,49 @@
     --page: #f3f4f6;
     --surface: #ffffff;
     --surface-muted: #e9ebef;
-    --text: #20232a;
+    --surface-hover: #e2e5eb;
+    --text: #1a1d23;
     --muted: #565d68;
-    --line: #d9dde4;
+    --line: #d0d5dd;
     --accent: #1769d2;
     --accent-ink: #ffffff;
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
     --danger: #b3261e;
+    --danger-ink: #ffffff;
+    --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
     --log: #f8f9fb;
     --focus: #075fc2;
     --radius: 20px;
+    --radius-pill: 9999px;
+    --radius-sm: 10px;
+    --elev-1: 0 1px 2px rgba(0,0,0,.03), 0 1px 3px rgba(0,0,0,.05);
+    --elev-2: 0 2px 8px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.03);
+    --elev-3: 0 8px 24px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.05);
 }
 
 :root[data-theme="dark"] {
     color-scheme: dark;
     --page: #17191d;
-    --surface: #22252a;
-    --surface-muted: #30343a;
+    --surface: #1f2227;
+    --surface-muted: #2a2e35;
+    --surface-hover: #33373e;
     --text: #f3f4f6;
     --muted: #9ca3af;
-    --line: #41464f;
+    --line: #3d4149;
     --accent: #8abaff;
-    --accent-ink: #14253c;
-    --danger: #ffb4ab;
-    --log: #1d2024;
+    --accent-ink: #101b2d;
+    --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    --danger: #ff8a7d;
+    --danger-ink: #3d1410;
+    --danger-soft: color-mix(in srgb, var(--danger) 14%, var(--surface));
+    --log: #181a1e;
     --focus: #a8ccff;
     --radius: 20px;
+    --radius-pill: 9999px;
+    --radius-sm: 10px;
+    --elev-1: 0 2px 6px rgba(0,0,0,.25), 0 1px 2px rgba(0,0,0,.2);
+    --elev-2: 0 4px 16px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25);
+    --elev-3: 0 12px 32px rgba(0,0,0,.45), 0 6px 16px rgba(0,0,0,.3);
 }
 
 * { box-sizing: border-box; }
@@ -70,10 +88,16 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .theme-toggle { display: inline-flex; align-items: center; gap: 9px; }
 .theme-glyph { font-size: 18px; color: var(--accent); }
 .cleaner-section { padding: 20px 0 24px; border-bottom: 1px solid var(--line); }
-.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 16px; }
-.section-kicker { margin: 0 0 2px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .045em; }
+.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 14px; }
+.section-kicker { margin: 0 0 1px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .045em; }
 .section-heading h2, .terminal h2 { margin: 0; font-size: 21px; line-height: 1.25; letter-spacing: -.25px; }
 .section-note { max-width: 250px; margin: 0; color: var(--muted); font-size: 13px; text-align: right; }
+
+/* MIUIX Section Header - align with card radius */
+.section-heading,
+.miuix-section-header {
+    border-radius: var(--radius-sm);
+}
 .level-row { display: grid; gap: 8px; margin-bottom: 14px; }
 .ram-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .file-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -117,9 +141,10 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     overflow: auto;
     padding: 13px 15px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--log);
+    border-radius: var(--radius-sm);
+    background: var(--surface-hover);
     color: var(--text);
+    box-shadow: var(--elev-1);
     overflow-wrap: anywhere;
     font-size: 13px;
 }
@@ -216,7 +241,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .miuix-switch-track {
     position: absolute;
     inset: 0;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--line);
     transition: background-color .18s cubic-bezier(.2, .8, .2, 1);
 }
@@ -226,9 +251,9 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     left: 3px;
     width: 24px;
     height: 24px;
-    border-radius: 9999px;
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.12);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    box-shadow: var(--elev-1);
     transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s;
 }
 .miuix-switch input:checked + .miuix-switch-track {
@@ -257,7 +282,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 }
 :root[data-theme="dark"] .miuix-switch-thumb {
     background: var(--surface);
-    box-shadow: 0 2px 8px rgba(0,0,0,.4), 0 1px 3px rgba(0,0,0,.3);
+    box-shadow: var(--elev-2);
 }
 
 /* ---- MIUIX Elevated Card ---- */
@@ -265,12 +290,18 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
-    box-shadow: 0 2px 8px rgba(0,0,0,.04), 0 1px 2px rgba(0,0,0,.03);
+    box-shadow: var(--elev-1);
     overflow: hidden;
 }
 :root[data-theme="dark"] .miuix-card {
-    box-shadow: 0 4px 16px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.25);
+    box-shadow: var(--elev-2);
     border-color: var(--line);
+}
+.miuix-card.elevated-2 {
+    box-shadow: var(--elev-2);
+}
+.miuix-card.elevated-3 {
+    box-shadow: var(--elev-3);
 }
 
 /* Card variants */
@@ -294,7 +325,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     position: relative;
     min-height: 46px;
     border: 1px solid var(--line);
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--surface);
     color: var(--text);
     font-weight: 600;
@@ -334,7 +365,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     justify-content: center;
     gap: 8px;
     min-height: 48px;
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     padding: 11px 20px;
     font-weight: 700;
     font-size: 15px;
@@ -355,35 +386,38 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .miuix-btn-primary {
     background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 35%, transparent);
+    box-shadow: var(--elev-2);
 }
 .miuix-btn-primary:hover:not(:disabled) {
     filter: brightness(.94);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent);
+    box-shadow: var(--elev-3);
 }
 .miuix-btn-secondary {
     background: var(--surface-muted);
     color: var(--text);
     border: 1px solid var(--line);
+    box-shadow: var(--elev-1);
 }
 .miuix-btn-secondary:hover:not(:disabled) {
     background: var(--line);
+    box-shadow: var(--elev-2);
 }
 .miuix-btn-danger {
     background: var(--danger);
     color: var(--surface);
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--danger) 35%, transparent);
+    box-shadow: var(--elev-2);
 }
 .miuix-btn-danger:hover:not(:disabled) {
     filter: brightness(.94);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--danger) 40%, transparent);
+    box-shadow: var(--elev-3);
 }
 .miuix-btn-ghost {
     background: transparent;
     color: var(--accent);
+    box-shadow: none;
 }
 .miuix-btn-ghost:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    background: var(--accent-soft);
 }
 
 /* ---- MIUIX Tabs ---- */
@@ -414,7 +448,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
 .miuix-tab:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: -2px;
-    border-radius: 8px 8px 0 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
 /* ---- MIUIX Tool Row ---- */
@@ -427,11 +461,13 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
+    box-shadow: var(--elev-1);
     transition: background-color .12s, border-color .12s, box-shadow .12s;
 }
 .miuix-tool-row:hover {
-    background: var(--surface-muted);
+    background: var(--surface-hover);
     border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+    box-shadow: var(--elev-2);
 }
 .miuix-tool-row:focus-within {
     border-color: var(--accent);
@@ -482,20 +518,23 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     text-align: left;
     border: none;
     cursor: pointer;
-    transition: background-color .12s;
+    transition: background-color .12s, box-shadow .12s;
 }
 .miuix-app-item:hover {
-    background: var(--surface-muted);
+    background: var(--surface-hover);
+    box-shadow: var(--elev-1);
 }
 .miuix-app-item:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
 }
 .miuix-app-item.selected-excluded {
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    background: var(--accent-soft);
+    box-shadow: var(--elev-1);
 }
 .miuix-app-item.selected-included {
-    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+    background: var(--danger-soft);
+    box-shadow: var(--elev-1);
 }
 .miuix-app-item.locked {
     cursor: not-allowed;
@@ -546,7 +585,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     flex: 0 0 auto;
     place-items: center;
     border: 2px solid var(--muted);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--surface);
     font-size: 14px;
@@ -571,7 +610,7 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     min-height: 48px;
     padding: 9px 48px 9px 14px;
     border: 1px solid var(--line);
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     background: var(--surface);
     color: var(--text);
     font-size: 15px;
@@ -593,9 +632,10 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     overflow: auto;
     padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--log);
+    border-radius: var(--radius-sm);
+    background: var(--surface-hover);
     color: var(--text);
+    box-shadow: var(--elev-1);
     font-size: 13px;
     line-height: 1.6;
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
@@ -615,10 +655,11 @@ button:focus-visible, input:focus-visible, .app-item:focus-visible {
     justify-content: space-between;
     align-items: flex-end;
     gap: 20px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-sm);
 }
 .miuix-section-header .kicker {
-    margin: 0 0 3px;
+    margin: 0 0 1px;
     color: var(--muted);
     font-size: 12px;
     font-weight: 700;
