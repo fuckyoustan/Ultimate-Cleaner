@@ -28,8 +28,17 @@ jobs:
           python -m pip install playwright
           python -m playwright install chromium --with-deps
 
-      - name: Check WebUI JavaScript syntax
-        run: node --check webroot/script.js
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Test and build Vue WebUI
+        run: |
+          npm ci
+          npm test
+          npm run build
 
       - name: Run Python tests
         run: python -m unittest discover -s tests -v

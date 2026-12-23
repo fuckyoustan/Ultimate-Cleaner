@@ -26,7 +26,11 @@ class PackageModuleTests(unittest.TestCase):
             (source / "tests").mkdir()
             (source / "tests" / "test.py").write_text("test", encoding="utf-8")
             (source / "webroot").mkdir()
-            (source / "webroot" / "index.html").write_text("web", encoding="utf-8")
+            (source / "webroot" / "index.html").write_text("legacy source must not ship", encoding="utf-8")
+            built = source / "dist" / "webroot"
+            (built / "assets").mkdir(parents=True)
+            (built / "index.html").write_text('bundled Vue <script src="./assets/app.js"></script>', encoding="utf-8")
+            (built / "assets" / "app.js").write_text("production bundle", encoding="utf-8")
             binaries = {}
             for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
                 binary = root / f"ultimate-cleaner-{abi}"
@@ -38,10 +42,14 @@ class PackageModuleTests(unittest.TestCase):
 
             with zipfile.ZipFile(output) as archive:
                 names = set(archive.namelist())
-                for name in ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt", "include_list.txt"):
+                for name in ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt"):
                     self.assertIn(name, names)
+                self.assertNotIn("include_list.txt", names)
                 self.assertIn("customize.sh", names)
                 self.assertIn("webroot/index.html", names)
+                self.assertIn("webroot/assets/app.js", names)
+                self.assertIn(b"bundled Vue", archive.read("webroot/index.html"))
+                self.assertFalse(any(name.startswith(("node_modules/", "ui/", "dist/")) for name in names))
                 self.assertNotIn("clean_files.sh", names)
                 self.assertFalse(any(name.startswith("tests/") for name in names))
                 archive_names = {
@@ -55,6 +63,35 @@ class PackageModuleTests(unittest.TestCase):
                     mode = archive.getinfo(archive_name).external_attr >> 16
                     self.assertTrue(mode & 0o111)
                 self.assertFalse(any(name.startswith("native/") for name in names))
+
+            (source / "include_list.txt").unlink()
+            create_package(source, output, binaries)
+            with zipfile.ZipFile(output) as archive:
+                self.assertNotIn("include_list.txt", archive.namelist())
+
+            (built / "index.html").unlink()
+            with self.assertRaisesRegex(ValueError, "build|built"):
+                create_package(source, output, binaries)
+
+    def test_packager_accepts_explicit_built_webui_directory(self):
+        from package_module import create_package
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            source.mkdir()
+            for name in ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt"):
+                (source / name).write_text("", encoding="utf-8")
+            built = root / "built-ui"
+            built.mkdir()
+            (built / "index.html").write_text("external built UI", encoding="utf-8")
+            binaries = {}
+            for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64"):
+                binaries[abi] = root / abi
+                binaries[abi].write_bytes(b"ELF")
+            create_package(source, root / "module.zip", binaries, webroot=built)
+            with zipfile.ZipFile(root / "module.zip") as archive:
+                self.assertEqual(archive.read("webroot/index.html"), b"external built UI")
 
     def test_packager_rejects_a_webroot_symlink_and_an_output_inside_source(self):
         from package_module import create_package
@@ -117,6 +154,13 @@ class PackageModuleTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_vue_bundle_is_built_and_tested_before_python_and_packaging(self):
+        workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        self.assertIn("actions/setup-node@v4", workflow)
+        self.assertIn("npm ci", workflow)
+        self.assertIn("npm test", workflow)
+        self.assertLess(workflow.index("npm run build"), workflow.index("python -m unittest discover"))
+        self.assertLess(workflow.index("npm run build"), workflow.index("- name: Package successful build"))
     def test_successful_push_and_manual_builds_send_zip_but_pull_requests_do_not(self):
         workflow = (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
         self.assertIn("branches: ['**']", workflow)
@@ -170,7 +214,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertRegex(workflow, r"if:.*github\.event_name == 'push'")
         self.assertIn("python -m pip install playwright", workflow)
         self.assertIn("python -m playwright install chromium", workflow)
-        self.assertIn("node --check webroot/script.js", workflow)
+        self.assertIn("npm run build", workflow)
         self.assertNotRegex(workflow, r"upload-artifact|create-release|gh release upload")
         self.assertIn("TELEGRAM_BOT_TOKEN", workflow)
         self.assertIn("TELEGRAM_CHAT_ID", workflow)

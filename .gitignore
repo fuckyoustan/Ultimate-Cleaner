@@ -5,3 +5,5 @@ build/
 native/build/
 *.zip
 native/ultimate-cleaner
+node_modules/
+dist/

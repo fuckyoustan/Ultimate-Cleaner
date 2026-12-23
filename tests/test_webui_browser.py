@@ -18,7 +18,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
 BRIDGE = r"""
 const persistedLevels = JSON.parse(localStorage.getItem('test-levels') || '{}');
 window.testBridge = { commands: [], spawns: [], throwSpawn: false, exitCode: 0, failSave: false, failSaveFile: '', failPackages: false,
-    label: 'Test app', rawPackages: 'com.test.app\ncom.android.systemui', excludeConfig: '', includeConfig: '', ramLevel: persistedLevels.ram || '3', fileLevel: persistedLevels.files || '0', saved: {} };
+    label: 'Test app', rawPackages: 'com.test.app\ncom.android.systemui', excludeConfig: '', includeConfig: '', failConfig: false, holdSave: false, holdSpawn: false, pendingSave: '', pendingSpawn: '', iconCalls: [], iconsUnavailable: false, ramLevel: persistedLevels.ram || '3', fileLevel: persistedLevels.files || '0', saved: {} };
 window.ksu = {
     exec(command, _options, callback) {
         const state = window.testBridge;
@@ -31,6 +31,7 @@ window.ksu = {
         else if (command.startsWith('sed -n')) output = state.ramLevel;
         else if (command.startsWith('cat ') && command.includes('file_cleaner.conf')) output = state.fileLevel;
         else if (command.startsWith("printf '%s' ") && command.includes('_list.txt')) {
+            if (state.holdSave) { state.pendingSave = callback; return; }
             const key = command.includes('exclude_list') ? 'excluded' : 'included';
             const file = key === 'excluded' ? 'exclude_list.txt' : 'include_list.txt';
             if (state.failSave || state.failSaveFile === file) { code = 1; error = 'Write denied'; }
@@ -39,7 +40,10 @@ window.ksu = {
                 state.saved[key] = command;
                 state[key === 'excluded' ? 'excludeConfig' : 'includeConfig'] = atob(encoded);
             }
-        } else if (command.startsWith('cat ') && command.includes('_list.txt')) output = command.includes('exclude_list') ? state.excludeConfig : state.includeConfig;
+        } else if (command.startsWith('cat ') && command.includes('_list.txt')) {
+            if (state.failConfig) { code = 1; error = 'Protected read denied'; }
+            else output = command.includes('exclude_list') ? state.excludeConfig : state.includeConfig;
+        }
         else if (command.startsWith('cmd package')) output = 'com.test.launcher/.Home';
         else if (command.startsWith('pm list')) {
             if (state.failPackages) { code = 1; error = 'Package query denied'; }
@@ -51,7 +55,13 @@ window.ksu = {
         const state = window.testBridge;
         state.spawns.push({ command, args: JSON.parse(args) });
         if (state.throwSpawn) throw new Error('Bridge unavailable');
+        if (state.holdSpawn) { state.pendingSpawn = callback; return; }
         queueMicrotask(() => { window[callback].stdout.emit('data', 'Test output'); window[callback].emit('exit', state.exitCode); });
+    },
+    getPackagesIcons(packages) {
+        window.testBridge.iconCalls.push(JSON.parse(packages));
+        if (window.testBridge.iconsUnavailable) return 'invalid';
+        return JSON.stringify(JSON.parse(packages).map(packageName => ({ packageName, icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jCr0AAAAASUVORK5CYII=' })));
     },
     getPackagesInfo(packages) {
         return JSON.stringify(JSON.parse(packages).map(packageName => ({ packageName, appLabel: packageName === 'com.test.app' ? window.testBridge.label : packageName })));
@@ -63,7 +73,10 @@ window.ksu = {
 class WebUiBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT / 'webroot')))
+        webroot = ROOT / 'dist' / 'webroot'
+        if not (webroot / 'index.html').is_file():
+            raise RuntimeError('Build the production WebUI first: npm ci && npm run build')
+        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(webroot)))
         cls.thread = Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.url = f'http://127.0.0.1:{cls.server.server_port}/index.html'
@@ -95,6 +108,86 @@ class WebUiBrowserTests(unittest.TestCase):
         self.page.locator('#edit-script-btn').click()
         self.page.locator('.app-item[data-pkg="com.test.app"]').wait_for()
 
+    def test_vue_navigation_and_real_application_icons(self):
+        self.assertEqual(self.page.locator('#app').get_attribute('data-v-app'), '')
+        self.assertEqual(self.page.locator('nav[aria-label="Main navigation"] a').count(), 3)
+        self.open_picker()
+        icon = self.page.locator('.app-item[data-pkg="com.test.app"] .app-icon')
+        icon.wait_for()
+        self.page.wait_for_function("document.querySelector('.app-icon').naturalWidth > 0")
+        self.assertTrue(icon.get_attribute('src').startswith('data:image/png;base64,'))
+        self.assertEqual(icon.get_attribute('alt'), '')
+        self.assertEqual(icon.bounding_box()['width'], 46)
+        self.page.locator('#nav-activity').click()
+        self.page.locator('#view-activity').wait_for(state='visible')
+        self.page.go_back()
+        self.page.locator('#view-picker').wait_for(state='visible')
+
+    def test_navigation_focuses_the_visible_page_heading(self):
+        for route, heading in (('activity', 'activity-title'), ('picker', 'picker-title-text'), ('cleaner', 'cleaner-title')):
+            self.page.locator(f'#nav-{route}').click()
+            self.page.locator(f'#{heading}').wait_for(state='visible')
+            self.page.wait_for_function('(id) => document.activeElement.id === id', arg=heading, timeout=2000)
+
+    def test_pending_cleanup_disables_duplicate_native_operations(self):
+        self.page.evaluate('testBridge.holdSpawn = true')
+        self.page.locator('#fetch').click()
+        self.page.locator('.terminal-loader').wait_for()
+        for selector in ('#fetch', '#clean-files', '#clr-lite-btn', '#btn-0', '#file-level-1'):
+            self.assertTrue(self.page.locator(selector).is_disabled())
+        self.assertEqual(len(self.page.evaluate('testBridge.spawns')), 1)
+        self.page.locator('#nav-activity').click()
+        self.page.evaluate("window[testBridge.pendingSpawn].stdout.emit('data', '<b>plain output</b>'); window[testBridge.pendingSpawn].emit('exit', 0)")
+        self.page.locator('.terminal-loader').wait_for(state='detached')
+        self.assertIn('<b>plain output</b>', self.page.locator('.output-terminal-content').inner_text())
+        self.assertEqual(self.page.locator('.output-terminal-content b').count(), 0)
+        self.page.locator('#nav-cleaner').click()
+        self.assertFalse(self.page.locator('#fetch').is_disabled())
+
+    def test_pending_save_blocks_navigation_and_duplicate_writes(self):
+        self.open_picker()
+        self.page.evaluate('testBridge.holdSave = true')
+        self.page.locator('#save-script').click()
+        self.page.wait_for_function('Boolean(testBridge.pendingSave)')
+        self.assertTrue(self.page.locator('#save-script').is_disabled())
+        self.page.locator('#nav-activity').click(force=True)
+        self.assertTrue(self.page.locator('#view-picker').is_visible())
+        self.page.locator('#cancel-script').click(force=True)
+        self.assertTrue(self.page.locator('#view-picker').is_visible())
+        self.assertEqual(self.page.evaluate("testBridge.commands.filter(c => c.startsWith(\"printf '%s'\")).length"), 1)
+        self.page.evaluate("window[testBridge.pendingSave](1, '', 'Write denied')")
+        self.page.locator('#picker-error').wait_for()
+        self.assertFalse(self.page.locator('#save-script').is_disabled())
+
+    def test_package_failure_is_recoverable_without_overwriting_protected(self):
+        self.page.evaluate("testBridge.failPackages = true; testBridge.excludeConfig = 'com.saved.app'")
+        self.page.locator('#nav-picker').click()
+        self.page.locator('.picker-load-error').wait_for()
+        self.assertTrue(self.page.locator('#save-script').is_disabled())
+        self.assertEqual(self.page.evaluate('testBridge.excludeConfig'), 'com.saved.app')
+        self.page.evaluate('testBridge.failPackages = false')
+        self.page.locator('#retry-apps').click()
+        self.page.locator('.app-item[data-pkg="com.test.app"]').wait_for()
+
+    def test_unsupported_icons_have_a_stable_initial_fallback(self):
+        self.page.evaluate('testBridge.iconsUnavailable = true')
+        self.open_picker()
+        row = self.page.locator('.app-item[data-pkg="com.test.app"]')
+        self.assertEqual(row.locator('.app-icon-placeholder').inner_text(), 'T')
+        self.assertEqual(row.locator('.app-icon-placeholder').bounding_box()['width'], 46)
+        self.assertEqual(self.page.evaluate("testBridge.iconCalls.filter(items => items.includes('com.test.app')).length"), 1)
+
+    def test_failed_config_read_blocks_save_until_retry(self):
+        self.page.evaluate("testBridge.failConfig = true; testBridge.excludeConfig = 'com.saved.app'")
+        self.page.locator('#edit-script-btn').click()
+        self.page.locator('.picker-load-error').wait_for()
+        self.assertTrue(self.page.locator('#save-script').is_disabled())
+        self.assertEqual(self.page.evaluate('testBridge.excludeConfig'), 'com.saved.app')
+        self.page.evaluate('testBridge.failConfig = false')
+        self.page.locator('#retry-apps').click()
+        self.page.locator('.app-item[data-pkg="com.test.app"]').wait_for()
+        self.assertFalse(self.page.locator('#save-script').is_disabled())
+
     def test_picker_navigation_loads_app_lists_once(self):
         self.open_picker()
         self.page.wait_for_function("document.querySelector('.app-item[data-pkg=\"com.test.app\"]') && !document.querySelector('.loading-state')")
@@ -119,6 +212,7 @@ class WebUiBrowserTests(unittest.TestCase):
             ['stop-apps'],
         ])
         self.assertTrue(all(item['command'].endswith('/ultimate-cleaner') for item in spawns))
+        self.page.locator('#nav-activity').click()
         self.page.locator('.clear-terminal').click()
         self.assertEqual(self.page.locator('.output-terminal-content').inner_text(), '')
 
@@ -147,37 +241,38 @@ class WebUiBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator('html').get_attribute('data-theme'), 'light')
         self.page.emulate_media(color_scheme='dark')
         self.page.wait_for_function("document.documentElement.dataset.theme === 'dark'")
-        self.page.locator('#theme-toggle').click()
+        self.page.locator('#theme-toggle').select_option('light')
         self.page.reload()
         self.assertEqual(self.page.locator('html').get_attribute('data-theme'), 'light')
 
-    def test_picker_search_tabs_keyboard_save_and_navigation(self):
+    def test_protected_picker_search_keyboard_save_and_navigation(self):
         self.open_picker()
+        self.assertEqual(self.page.locator('#tab-included, #tab-excluded').count(), 0)
+        self.assertEqual(self.page.locator('#picker-title-text').inner_text(), 'Protected apps')
         row = self.page.locator('.app-item[data-pkg="com.test.app"]')
         row.focus()
         self.page.keyboard.press('Space')
         self.page.wait_for_function("document.querySelector('.app-item[data-pkg=\\\"com.test.app\\\"]').getAttribute('aria-pressed') === 'true'")
         self.assertEqual(row.get_attribute('aria-pressed'), 'true')
-        self.page.locator('#tab-included').click()
-        self.assertEqual(self.page.locator('#tab-included').get_attribute('aria-pressed'), 'true')
-        self.assertEqual(row.get_attribute('aria-pressed'), 'false')
-        row.click()
-        self.page.locator('#tab-excluded').click()
-        self.assertEqual(row.get_attribute('aria-pressed'), 'false')
         self.page.locator('#app-search').fill('does-not-exist')
         self.assertTrue(self.page.locator('.empty-msg').is_visible())
         self.page.locator('#clear-search-btn').click()
         self.assertTrue(row.is_visible())
         self.page.locator('#toggle-sys-btn').click()
         self.assertTrue(self.page.locator('.app-item[data-pkg="com.android.systemui"]').is_disabled())
+        self.assertTrue(self.page.locator('.app-item[data-pkg="com.test.launcher"]').is_disabled())
         self.page.locator('#save-script').click()
         self.page.locator('#view-home').wait_for(state='visible')
-        self.assertIn('com.test.app', self.page.evaluate('testBridge.includeConfig'))
-        self.assertNotIn('com.test.app', self.page.evaluate('testBridge.excludeConfig'))
+        self.assertIn('com.test.app', self.page.evaluate('testBridge.excludeConfig'))
         for back in ('#cancel-script', '#btn-back-home'):
             self.open_picker()
+            self.assertEqual(row.get_attribute('aria-pressed'), 'true')
+            row.click()
             self.page.locator(back).click()
             self.page.locator('#view-home').wait_for(state='visible')
+        self.open_picker()
+        self.assertEqual(row.get_attribute('aria-pressed'), 'true')
+        self.assertFalse(self.page.evaluate("testBridge.commands.some(command => command.includes('include_list.txt'))"))
 
     def test_spawn_exception_is_visible_and_action_can_be_retried(self):
         self.page.evaluate('testBridge.throwSpawn = true')
@@ -191,23 +286,28 @@ class WebUiBrowserTests(unittest.TestCase):
     def test_nonzero_ram_and_stop_exit_are_not_reported_as_success(self):
         self.page.evaluate('testBridge.exitCode = 7')
         for selector in ('#fetch', '#clr-lite-btn'):
+            self.page.locator('#nav-activity').click()
             self.page.locator('.clear-terminal').click()
+            self.page.locator('#nav-cleaner').click()
             self.page.locator(selector).click()
             self.page.locator('.terminal-loader').wait_for(state='detached')
             self.assertIn('exit 7', self.page.locator('.output-terminal-content').inner_text())
 
     def test_failed_save_keeps_picker_open_with_error(self):
+        self.page.evaluate("testBridge.excludeConfig = 'com.old.protected'")
         self.open_picker()
+        self.page.locator('.app-item[data-pkg="com.test.app"]').click()
         self.page.evaluate('testBridge.failSave = true')
         self.page.locator('#save-script').click()
         self.page.wait_for_function("document.querySelector('#view-picker').textContent.includes('Write denied')", timeout=2000)
         self.assertTrue(self.page.locator('#view-picker').is_visible())
+        self.assertEqual(self.page.evaluate('testBridge.excludeConfig'), 'com.old.protected')
 
     def test_invalid_package_output_cannot_inject_markup(self):
         self.page.evaluate("testBridge.rawPackages += '\\ncom.bad.app\"><img src=x onerror=window.packageInjected=true>'")
         self.open_picker()
         self.page.locator('#toggle-sys-btn').click()
-        self.assertEqual(self.page.locator('.app-item img').count(), 0)
+        self.assertEqual(self.page.locator('.app-item img[onerror]').count(), 0)
         packages = self.page.locator('.app-item').evaluate_all('(items) => items.map(item => item.dataset.pkg)')
         self.assertEqual(set(packages), {'android', 'com.android.systemui', 'com.android.phone', 'com.test.launcher', 'com.test.app'})
         self.assertFalse(self.page.evaluate('!!window.packageInjected'))
@@ -221,21 +321,25 @@ class WebUiBrowserTests(unittest.TestCase):
         self.assertFalse(any('$(' in command for command in commands))
         self.assertIn('com.test.app', self.page.evaluate('testBridge.excludeConfig'))
 
-    def test_failed_second_config_write_rolls_back_first_list(self):
-        self.page.evaluate("testBridge.excludeConfig = 'com.old.protected'; testBridge.failSaveFile = 'include_list.txt'")
+    def test_obsolete_stop_list_is_ignored_even_if_unwritable(self):
+        self.page.evaluate("testBridge.excludeConfig = 'com.old.protected'; testBridge.includeConfig = 'com.legacy.system'; testBridge.failSaveFile = 'include_list.txt'")
         self.open_picker()
+        self.page.locator('#toggle-sys-btn').click()
+        self.assertEqual(self.page.locator('.app-item[data-pkg="com.legacy.system"]').count(), 0)
         self.page.locator('.app-item[data-pkg="com.test.app"]').click()
         self.page.locator('#save-script').click()
-        self.page.wait_for_function("document.querySelector('#view-picker').textContent.includes('Write denied')", timeout=2000)
+        self.page.locator('#view-home').wait_for(state='visible')
         self.assertIn('com.old.protected', self.page.evaluate('testBridge.excludeConfig'))
-        self.assertNotIn('com.test.app', self.page.evaluate('testBridge.excludeConfig'))
+        self.assertIn('com.test.app', self.page.evaluate('testBridge.excludeConfig'))
+        self.assertEqual(self.page.evaluate('testBridge.includeConfig'), 'com.legacy.system')
+        self.assertFalse(self.page.evaluate("testBridge.commands.some(command => command.includes('include_list.txt'))"))
 
     def test_app_labels_are_text_not_markup(self):
         self.page.evaluate("testBridge.label = '<img src=x onerror=window.labelInjected=true> & test'")
         self.open_picker()
         row = self.page.locator('.app-item[data-pkg="com.test.app"]')
         self.assertIn('<img', row.inner_text())
-        self.assertEqual(row.locator('img').count(), 0)
+        self.assertEqual(row.locator('img[onerror]').count(), 0)
         self.assertFalse(self.page.evaluate('!!window.labelInjected'))
 
     def test_responsive_layout_touch_targets_and_keyboard_focus(self):
@@ -266,6 +370,32 @@ class WebUiBrowserTests(unittest.TestCase):
         self.page.keyboard.press('Tab')
         self.assertEqual(self.page.evaluate('document.activeElement.id'), 'toggle-sys-btn')
         self.assertNotEqual(self.page.locator('#toggle-sys-btn').evaluate('(el) => getComputedStyle(el).outlineStyle'), 'none')
+
+    def test_level_labels_reflow_at_two_hundred_percent_text_size(self):
+        self.page.evaluate("document.documentElement.style.fontSize = '200%'")
+        for width in (195, 320, 390):
+            self.page.set_viewport_size({'width': width, 'height': 844})
+            for button in self.page.locator('.level-button').all():
+                self.assertTrue(button.evaluate('(el) => el.scrollWidth <= el.clientWidth'), button.inner_text())
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+
+    def test_search_placeholder_has_readable_contrast_in_both_themes(self):
+        self.open_picker()
+        for theme in ('light', 'dark'):
+            self.page.locator('#theme-toggle').select_option(theme)
+            contrast = self.page.locator('#app-search').evaluate(r'''(input) => {
+                const luminance = color => {
+                    const channels = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => {
+                        value /= 255;
+                        return value <= .03928 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+                    });
+                    return channels.reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0);
+                };
+                const text = luminance(getComputedStyle(input, '::placeholder').color);
+                const background = luminance(getComputedStyle(input.parentElement).backgroundColor);
+                return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
+            }''')
+            self.assertGreaterEqual(contrast, 4.5, theme)
 
 
 if __name__ == '__main__':

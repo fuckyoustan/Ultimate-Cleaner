@@ -11,7 +11,7 @@ import zipfile
 
 
 SUPPORTED_ABIS = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-ROOT_FILES = ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt", "include_list.txt")
+ROOT_FILES = ("module.prop", "customize.sh", "uninstall.sh", "exclude_list.txt")
 REPLACED_SCRIPTS = {"clear.sh", "clear-lite.sh", "clean_files.sh", "force_compact.sh"}
 ABI_BINARY_NAMES = {
     "arm64-v8a": "ultimate-cleaner-arm64",
@@ -52,7 +52,7 @@ def _add_file(archive, path, archive_name, executable=False):
     archive.writestr(info, path.read_bytes())
 
 
-def create_package(source_root, output_path, binaries):
+def create_package(source_root, output_path, binaries, webroot=None):
     root = Path(source_root).resolve()
     output = Path(output_path).resolve()
     try:
@@ -71,12 +71,12 @@ def create_package(source_root, output_path, binaries):
         path = Path(binary)
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"binary for {abi} is missing")
-    webroot = root / "webroot"
-    if webroot.is_symlink() or not webroot.is_dir():
-        raise ValueError("webroot is missing")
+    webroot = Path(webroot) if webroot is not None else root / "dist" / "webroot"
+    if webroot.is_symlink() or not (webroot / "index.html").is_file():
+        raise ValueError("built WebUI is missing; run npm ci and npm run build first")
     for path in sorted(webroot.rglob("*")):
         if path.is_symlink():
-            raise ValueError(f"webroot must not contain symlinks: {path.relative_to(root)}")
+            raise ValueError(f"webroot must not contain symlinks: {path.relative_to(webroot)}")
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ultimate-cleaner-module-") as temporary:
         staging = Path(temporary)
@@ -113,6 +113,7 @@ def main():
     package = commands.add_parser("package")
     package.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     package.add_argument("--output", type=Path, required=True)
+    package.add_argument("--webroot", type=Path, help="built WebUI directory (default: dist/webroot)")
     package.add_argument("--binary", action="append", required=True, metavar="ABI=PATH")
     validate = commands.add_parser("validate-tag")
     validate.add_argument("tag")
@@ -128,7 +129,7 @@ def main():
         if not separator or abi in binaries:
             parser.error(f"invalid or duplicate binary mapping: {entry}")
         binaries[abi] = Path(path)
-    create_package(args.root, args.output, binaries)
+    create_package(args.root, args.output, binaries, webroot=args.webroot)
     print(f"packaged {args.output}")
 
 
