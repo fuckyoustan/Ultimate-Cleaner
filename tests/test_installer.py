@@ -1,15 +1,52 @@
 from pathlib import Path
+import os
+import shlex
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = (ROOT / "customize.sh").read_text(encoding="utf-8")
+SHELL = shutil.which('sh')
+if not SHELL:
+    candidate = Path.home() / 'AppData/Local/Programs/MinGit/usr/bin/sh.exe'
+    if candidate.is_file():
+        SHELL = str(candidate)
 
 
 class InstallerTests(unittest.TestCase):
+    @unittest.skipUnless(SHELL, 'a POSIX shell is required for migration behavior tests')
+    def test_migration_preserves_empty_and_populated_protected_lists_without_stop_list(self):
+        read_block = INSTALLER.split('EXC="";', 1)[1].split('[ -d "$OLD_DIR" ]', 1)[0]
+        write_block = INSTALLER.split('ui_print "- Preserving existing configuration files..."', 1)[1].split('cp -f "$BINARY_SOURCE"', 1)[0]
+        for protected in ('', 'com.saved.protected\n'):
+            with self.subTest(protected=protected), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                paths = {name: root / name for name in ('OLD_DIR', 'PREVIOUS_DIR', 'LIVE_DIR', 'MODPATH')}
+                for path in paths.values():
+                    path.mkdir()
+                (paths['MODPATH'] / 'exclude_list.txt').write_text('com.default.protected')
+                (paths['LIVE_DIR'] / 'exclude_list.txt').write_text(protected)
+                (paths['LIVE_DIR'] / 'include_list.txt').write_text('com.obsolete.stop')
+                (paths['LIVE_DIR'] / 'clear.sh').write_text('LVL=3\n')
+                (paths['LIVE_DIR'] / 'file_cleaner.conf').write_text('2\n')
+                setup = '\n'.join(f'{name}={shlex.quote(path.as_posix())}' for name, path in paths.items()) + '\n'
+                script = root / 'migration.sh'
+                script.write_text(setup + 'EXC="";' + read_block + write_block, encoding='utf-8', newline='\n')
+                environment = dict(os.environ)
+                environment['PATH'] = str(Path(SHELL).parent) + os.pathsep + environment['PATH']
+                result = subprocess.run([SHELL, str(script)], env=environment, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((paths['MODPATH'] / 'exclude_list.txt').read_text().strip(), protected.strip())
+                self.assertEqual((paths['MODPATH'] / 'ram_level.conf').read_text().strip(), '3')
+                self.assertEqual((paths['MODPATH'] / 'file_cleaner.conf').read_text().strip(), '2')
+                self.assertFalse((paths['MODPATH'] / 'include_list.txt').exists())
+
     def test_empty_existing_lists_are_migrated_and_legacy_level_is_not_truncated(self):
         self.assertIn('HAS_EXC=1', INSTALLER)
-        self.assertIn('HAS_INC=1', INSTALLER)
+        self.assertNotIn('HAS_INC', INSTALLER)
         self.assertNotIn('[ -n "$EXC" ]', INSTALLER)
         self.assertNotIn('[ -n "$INC" ]', INSTALLER)
         self.assertIn("s/^LVL=\\([0-3]\\)$/\\1/p", INSTALLER)
@@ -57,7 +94,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("ram_level.conf", INSTALLER)
         self.assertIn("file_cleaner.conf", INSTALLER)
         self.assertIn("exclude_list.txt", INSTALLER)
-        self.assertIn("include_list.txt", INSTALLER)
+        self.assertNotIn("include_list.txt", INSTALLER)
         self.assertRegex(INSTALLER, r"LVL=.*clear\.sh|clear\.sh.*LVL=")
         self.assertNotRegex(INSTALLER, r"(sh|bash)\s+\"?\$MODPATH/(clear|clean_files|force_compact)")
 

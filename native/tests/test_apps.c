@@ -20,13 +20,22 @@ struct fake_state {
     const char *installed;
     const char *top;
     int command_failure;
+    int include_reads;
+    int exclude_failure;
+    const char *capture_failure;
 };
 
 static int fake_read(void *opaque, const char *path, char *out, size_t size) {
     struct fake_state *state = opaque;
     const char *value = NULL;
-    if (strstr(path, "exclude_list.txt") != NULL) value = state->exclude;
-    if (strstr(path, "include_list.txt") != NULL) value = state->include;
+    if (strstr(path, "exclude_list.txt") != NULL) {
+        if (state->exclude_failure) return -1;
+        value = state->exclude;
+    }
+    if (strstr(path, "include_list.txt") != NULL) {
+        state->include_reads++;
+        value = state->include;
+    }
     if (value == NULL) return 1;
     snprintf(out, size, "%s", value);
     return 0;
@@ -35,7 +44,12 @@ static int fake_read(void *opaque, const char *path, char *out, size_t size) {
 static int fake_capture(void *opaque, const char *const argv[], char *out, size_t size, unsigned int timeout_ms) {
     struct fake_state *state = opaque;
     (void)timeout_ms;
-    if (strcmp(argv[0], "pm") == 0) snprintf(out, size, "%s", state->installed);
+    if (state->capture_failure != NULL && strcmp(argv[0], state->capture_failure) == 0) return 1;
+    if (strcmp(argv[0], "pm") == 0) {
+        assert(strcmp(argv[1], "list") == 0 && strcmp(argv[2], "packages") == 0);
+        assert(strcmp(argv[3], "-e") == 0 && strcmp(argv[4], "-3") == 0 && argv[5] == NULL);
+        snprintf(out, size, "%s", state->installed);
+    }
     else if (strcmp(argv[0], "dumpsys") == 0 && strcmp(argv[1], "activity") == 0) snprintf(out, size, "%s", state->top);
     else if (strcmp(argv[0], "dumpsys") == 0) snprintf(out, size, "mCurrentFocus=%s", state->top);
     else if (strcmp(argv[0], "ps") == 0) snprintf(out, size, "%s", state->ps);
@@ -88,12 +102,21 @@ static int command_has_package(const struct fake_state *state, const char *packa
     return 0;
 }
 
+static int force_stop_count(const struct fake_state *state, const char *package_name) {
+    int count = 0;
+    for (int i = 0; i < state->command_count; i++)
+        if (strcmp(state->commands[i][0], "am") == 0 &&
+            strcmp(state->commands[i][1], "force-stop") == 0 &&
+            strcmp(state->commands[i][2], package_name) == 0) count++;
+    return count;
+}
+
 int main(void) {
     struct fake_state state = {
         .exclude = "com.safe.app\n",
-        .include = "com.include.app\ncom.safe.app\ncom.launcher\ninvalid\ncom.bad;touch\n",
+        .include = "com.legacy.system\ncom.safe.app\ncom.launcher\ninvalid\ncom.bad;touch\n",
         .ps = "USER PID NAME\nuser 1 com.good.app\nuser 2 com.include.app:worker\nuser 3 com.safe.app\nuser 4 com.notrunning.app.extra\n",
-        .installed = "package:com.good.app\npackage:com.safe.app\npackage:com.notrunning.app\npackage:android\npackage:com.android.systemui\npackage:com.android.phone\npackage:broken\npackage:com.launcher\n",
+        .installed = "package:com.good.app\npackage:com.include.app\npackage:com.safe.app\npackage:com.safe.app.extra\npackage:com.notrunning.app\npackage:android\npackage:com.android.systemui\npackage:com.android.phone\npackage:broken\npackage:com.launcher\npackage:com.good.app\n",
         .top = "topResumedActivity=ActivityRecord{abc u0 com.launcher/.Home t1}"
     };
     struct cleaner_context ctx = context_for(&state);
@@ -110,10 +133,17 @@ int main(void) {
     assert(state.lock_acquired == 1 && state.lock_released == 1);
     assert(command_has_package(&state, "com.good.app"));
     assert(command_has_package(&state, "com.include.app"));
+    assert(force_stop_count(&state, "com.good.app") == 1);
+    assert(force_stop_count(&state, "com.include.app") == 1);
+    assert(force_stop_count(&state, "com.notrunning.app") == 1);
+    assert(force_stop_count(&state, "com.safe.app.extra") == 1);
+    assert(state.include_reads == 0);
+    assert(!command_has_package(&state, "com.legacy.system"));
     assert(!command_has_package(&state, "com.safe.app"));
     assert(!command_has_package(&state, "com.launcher"));
-    assert(!command_has_package(&state, "com.notrunning.app"));
     assert(!command_has_package(&state, "com.android.systemui"));
+    assert(!command_has_package(&state, "com.android.phone"));
+    assert(!command_has_package(&state, "broken"));
     for (int i = 0; i < state.command_count; i++) {
         assert(strcmp(state.commands[i][0], "am") == 0 || strcmp(state.commands[i][0], "killall") == 0 || strcmp(state.commands[i][0], "pkill") == 0);
     }
@@ -132,6 +162,33 @@ int main(void) {
     ctx = context_for(&state);
     assert(cleaner_stop_selected_apps(&ctx, false) != 0);
     assert(state.lock_released == 1);
+
+    const char *failures[] = {"pm", "dumpsys", "ps", NULL};
+    for (size_t i = 0; i < sizeof(failures) / sizeof(failures[0]); i++) {
+        memset(&state, 0, sizeof(state));
+        state.installed = "package:com.good.app\n";
+        state.ps = "com.good.app\n";
+        state.top = "topResumedActivity=ActivityRecord{abc u0 com.launcher/.Home t1}";
+        state.capture_failure = failures[i];
+        state.exclude_failure = failures[i] == NULL;
+        ctx = context_for(&state);
+        assert(cleaner_stop_selected_apps(&ctx, false) != 0);
+        assert(state.command_count == 0 && state.lock_released == 1);
+    }
+
+    memset(&state, 0, sizeof(state));
+    state.installed = "package:com.idle.app\n";
+    state.ps = "";
+    state.top = " com.launcher/.Home";
+    ctx = context_for(&state);
+    assert(cleaner_stop_selected_apps(&ctx, false) == 0);
+    assert(force_stop_count(&state, "com.idle.app") == 1);
+    assert(state.command_count == 1);
+
+    state.command_count = 0;
+    state.top = "no foreground information";
+    assert(cleaner_stop_selected_apps(&ctx, false) != 0);
+    assert(state.command_count == 0);
 
     puts("App protection tests passed");
     return 0;

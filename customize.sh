@@ -64,15 +64,11 @@ LIVE_DIR="$NVBASE/modules/$MODID"
 OLD_DIR="/data/adb/modules/InazumaRamCleaner"
 PREVIOUS_DIR="/data/adb/modules/Inazuma-RamCleaner"
 
-EXC=""; INC=""; RAM_LEVEL=""; FILE_LEVEL=""; HAS_EXC=0; HAS_INC=0
+EXC=""; RAM_LEVEL=""; FILE_LEVEL=""; HAS_EXC=0
 for d in "$OLD_DIR" "$PREVIOUS_DIR" "$LIVE_DIR"; do
     if [ -f "$d/exclude_list.txt" ]; then
         EXC=$(cat "$d/exclude_list.txt")
         HAS_EXC=1
-    fi
-    if [ -f "$d/include_list.txt" ]; then
-        INC=$(cat "$d/include_list.txt")
-        HAS_INC=1
     fi
     if [ -f "$d/ram_level.conf" ]; then
         RAM_LEVEL=$(cat "$d/ram_level.conf")
@@ -89,10 +85,9 @@ done
 
 ui_print "- Preserving existing configuration files..."
 [ "$HAS_EXC" = 1 ] && printf '%s\n' "$EXC" > "$MODPATH/exclude_list.txt"
-[ "$HAS_INC" = 1 ] && printf '%s\n' "$INC" > "$MODPATH/include_list.txt"
 case "$RAM_LEVEL" in 0|1|2|3) printf '%s\n' "$RAM_LEVEL" > "$MODPATH/ram_level.conf" ;; esac
 case "$FILE_LEVEL" in 0|1|2|3) printf '%s\n' "$FILE_LEVEL" > "$MODPATH/file_cleaner.conf" ;; esac
-unset EXC INC RAM_LEVEL FILE_LEVEL HAS_EXC HAS_INC
+unset EXC RAM_LEVEL FILE_LEVEL HAS_EXC
 
 cp -f "$BINARY_SOURCE" "$MODPATH/ultimate-cleaner" || abort "Failed to install cleaner binary"
 chmod 0755 "$MODPATH/ultimate-cleaner" || abort "Failed to set cleaner permissions"

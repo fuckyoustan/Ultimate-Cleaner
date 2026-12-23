@@ -144,14 +144,16 @@ static int run_package_command(struct cleaner_context *ctx, const char *const pr
     return ctx->ops.run_command(ctx->opaque, argv, 3000);
 }
 
-static int stop_one_package(struct cleaner_context *ctx, const char *package, bool force_stop) {
+static int stop_one_package(struct cleaner_context *ctx, const char *package, bool has_process) {
     static const char *const force_stop_prefix[] = {"am", "force-stop", NULL};
     static const char *const killall_prefix[] = {"killall", "-9", NULL};
     static const char *const pkill_prefix[] = {"pkill", "-9", "-x", NULL};
     int result = 0;
-    if (force_stop && run_package_command(ctx, force_stop_prefix, package) != 0) result = 1;
-    if (run_package_command(ctx, killall_prefix, package) != 0) result = 1;
-    if (run_package_command(ctx, pkill_prefix, package) != 0) result = 1;
+    if (run_package_command(ctx, force_stop_prefix, package) != 0) result = 1;
+    if (has_process) {
+        if (run_package_command(ctx, killall_prefix, package) != 0) result = 1;
+        if (run_package_command(ctx, pkill_prefix, package) != 0) result = 1;
+    }
     return result;
 }
 
@@ -161,7 +163,7 @@ int cleaner_stop_selected_apps_unlocked(struct cleaner_context *ctx) {
     static const char *const window_argv[] = {"dumpsys", "window", NULL};
     static const char *const ps_argv[] = {"ps", "-A", NULL};
     char installed_text[APP_OUTPUT_SIZE], top_text[APP_OUTPUT_SIZE], process_text[APP_OUTPUT_SIZE], top_package[PACKAGE_SIZE] = {0};
-    struct package_list user_apps = {0}, excluded = {0}, included = {0};
+    struct package_list user_apps = {0}, excluded = {0};
     int status = 0;
 
     if (capture(ctx, pm_argv, installed_text, sizeof(installed_text), 3000) != 0) return 1;
@@ -169,22 +171,13 @@ int cleaner_stop_selected_apps_unlocked(struct cleaner_context *ctx) {
         if (capture(ctx, window_argv, top_text, sizeof(top_text), 1000) != 0 || !parse_top_package(top_text, top_package, sizeof(top_package), "mCurrentFocus")) return 1;
     }
     if (capture(ctx, ps_argv, process_text, sizeof(process_text), 3000) != 0) return 1;
-    if (load_config_list(ctx, "exclude_list.txt", &excluded) != 0 || load_config_list(ctx, "include_list.txt", &included) != 0) return 1;
+    if (load_config_list(ctx, "exclude_list.txt", &excluded) != 0) return 1;
     parse_installed(installed_text, &user_apps);
-    list_add(&excluded, top_package);
 
     for (size_t i = 0; i < user_apps.count; i++) {
         const char *package = user_apps.names[i];
-        if (is_builtin_protected(package) || list_contains(&excluded, package)) continue;
-        if (!process_has_package(process_text, package)) continue;
-        if (stop_one_package(ctx, package, true) != 0) status = 1;
-    }
-
-    for (size_t i = 0; i < included.count; i++) {
-        const char *package = included.names[i];
-        if (is_builtin_protected(package) || list_contains(&excluded, package)) continue;
-        if (!process_has_package(process_text, package)) continue;
-        if (stop_one_package(ctx, package, false) != 0) status = 1;
+        if (is_builtin_protected(package) || strcmp(package, top_package) == 0 || list_contains(&excluded, package)) continue;
+        if (stop_one_package(ctx, package, process_has_package(process_text, package)) != 0) status = 1;
     }
     return status;
 }
