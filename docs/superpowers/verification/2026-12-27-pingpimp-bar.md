@@ -7,7 +7,7 @@ Scope: [approved design](../specs/2026-12-27-pingpimp-bar-design.md), three Vue 
 - `npm run build`: PASS, Vite 7.3.8 built 14 modules with relative JS and CSS paths in `dist/webroot`.
 - `npm test`: PASS, 9 bridge and configuration tests.
 - `python -m pytest tests/test_webui_browser.py -k pingpimp -q`: PASS, 3 regressions. The old bar stopped at 500px on a 768px viewport and had no protection switch. At 195×422 with 200% text the focused Protected link originally extended above the viewport. Moving its label below the icons reduced its height from 548px to 328px.
-- `python -m pytest tests/ -q --tb=short -o asyncio_default_fixture_loop_scope=function`: PASS, 63 tests and 29 subtests, including 26 browser tests.
+- `python -m pytest tests/ -q --tb=short -o asyncio_default_fixture_loop_scope=function`: PASS, 66 tests and 29 subtests, including 29 browser tests.
 - `git diff --check`: PASS, Windows line-ending warnings only.
 
 ## Browser checks
@@ -26,10 +26,18 @@ PASS: 78 combinations, 1,560 keyboard steps, zero page errors, hidden focus targ
 ### Interaction record
 
 - Shell: followed the system theme, selected Light and Dark, reloaded to check persistence and opened each bottom link. The active marker and focused heading followed the route.
-- Cleaner: selected each RAM and file level independently, reloaded saved levels, exercised individual and combined cleanup, cancelled and accepted Extreme, retried a failed command and opened Protected and Activity. The fixture recorded calls and returned output.
+- Cleaner: selected each RAM and file level independently, reloaded saved levels, exercised Clean RAM, Clean temporary files and Stop apps, cancelled and accepted Extreme, retried a failed command and opened Protected and Activity. The fixture recorded calls and returned output.
 - Protected: searched by name/package, cleared empty results, toggled System apps, changed a row with Space and touch, checked disabled core apps and launcher, then exercised save, cancel, back and retry. A 96-character name preserved the 46px icon and 47×28px switch at 320px width.
 - Activity: read session output, changed text size and cleared output to restore the empty state.
 - Touch: at 360×740 with reduced motion, tapped levels, search, clear, filter, protection, save, cancel, navigation and Activity controls without page errors. A reduced viewport simulated the keyboard while checking search visibility.
+
+### Independent review follow-up
+
+All three additional browser tests failed on `15db4d7` and passed after the fixes. The 78-case sweep also passed again.
+
+- Long names: at 195×422 and 200% text, a 96-character app name produced a 716px row. Shift+Tab left its switch at y = -279px. Keyboard focus now brings the switch into view with minimal scrolling. With both 64 and 96 characters, Tab and Shift+Tab placed it at y = 31px and 8px respectively, including after Space toggled protection.
+- Forced colors: the track and knob originally shared a background. The knob now uses the system button text color. Chromium showed distinct colors for both states in both simulated color schemes.
+- Heading focus: the Protected title ended at y = 516px on the same 422px screen. Allowing native focus scrolling brought the entire title into view, ending at y = 414px. The regression checks all three routes after Enter.
 
 ## Delivery checks
 

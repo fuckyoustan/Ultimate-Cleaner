@@ -79,7 +79,7 @@ function routeChanged() {
     view.value = currentRoute();
     window.scrollTo(0, 0);
     const heading = { cleaner: 'cleaner-title', picker: 'picker-title-text', activity: 'activity-title' }[view.value];
-    nextTick(() => document.getElementById(heading)?.focus({ preventScroll: true }));
+    nextTick(() => document.getElementById(heading)?.focus());
 }
 function navClick(event) { if (saving.value) event.preventDefault(); }
 function goCleaner() { window.location.hash = 'cleaner'; }

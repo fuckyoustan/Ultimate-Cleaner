@@ -39,6 +39,12 @@ async function reload() {
     } finally { if (active) loading.value = false; }
 }
 
+function revealSwitch({ currentTarget }) {
+    if (currentTarget.matches(':focus-visible')) {
+        currentTarget.querySelector('.app-switch').scrollIntoView({ block: 'nearest' });
+    }
+}
+
 function toggle(app) {
     if (app.isLocked || saving.value) return;
     selected.value.has(app.pkg) ? selected.value.delete(app.pkg) : selected.value.add(app.pkg);
@@ -92,7 +98,7 @@ onMounted(reload);
             <template v-else>
                 <p v-if="!filtered.length" class="empty-msg loading-state">{{ query ? 'No matching applications found. Try another name or package.' : 'No apps to show. Turn on System apps to see protected services.' }}</p>
                 <div v-else class="settings-group app-list">
-                    <button v-for="app in filtered" :key="app.pkg" type="button" class="app-item group-row" :class="{ locked: app.isLocked }" :data-pkg="app.pkg" :aria-pressed="selected.has(app.pkg)" :disabled="app.isLocked || saving" @click="toggle(app)">
+                    <button v-for="app in filtered" :key="app.pkg" type="button" class="app-item group-row" :class="{ locked: app.isLocked }" :data-pkg="app.pkg" :aria-pressed="selected.has(app.pkg)" :disabled="app.isLocked || saving" @focus="revealSwitch" @click="toggle(app)">
                         <AppIcon :pkg="app.pkg" :label="app.label" />
                         <span class="app-info">
                             <span class="app-name">{{ app.label }}</span>

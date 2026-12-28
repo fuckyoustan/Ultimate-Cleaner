@@ -129,6 +129,17 @@ class WebUiBrowserTests(unittest.TestCase):
             self.page.locator(f'#{heading}').wait_for(state='visible')
             self.page.wait_for_function('(id) => document.activeElement.id === id', arg=heading, timeout=2000)
 
+    def test_focused_heading_fits_after_keyboard_navigation_at_large_text(self):
+        self.page.set_viewport_size({'width': 195, 'height': 422})
+        self.page.evaluate("document.documentElement.style.fontSize = '200%'")
+        for route, heading in (('picker', 'picker-title-text'), ('activity', 'activity-title'), ('cleaner', 'cleaner-title')):
+            self.page.locator(f'#nav-{route}').press('Enter')
+            title = self.page.locator(f'#{heading}:focus')
+            title.wait_for(timeout=2000)
+            rect = title.bounding_box()
+            self.assertGreaterEqual(rect['y'], 0)
+            self.assertLessEqual(rect['y'] + rect['height'], 422, route)
+
     def test_pending_cleanup_disables_duplicate_native_operations(self):
         self.page.evaluate('testBridge.holdSpawn = true')
         self.page.locator('#fetch').click()
@@ -385,6 +396,38 @@ class WebUiBrowserTests(unittest.TestCase):
         self.assertTrue(locked.is_disabled())
         self.assertEqual(locked.get_attribute('aria-pressed'), 'true')
         self.assertEqual(locked.locator('.switch-knob').bounding_box()['x'], knob.bounding_box()['x'])
+
+    def test_long_app_switch_stays_visible_when_tabbing_and_toggling(self):
+        self.page.set_viewport_size({'width': 195, 'height': 422})
+        self.page.evaluate("document.documentElement.style.fontSize = '200%'; testBridge.label = 'LongName'.repeat(12)")
+        self.open_picker()
+        row = self.page.locator('.app-item[data-pkg="com.test.app"]')
+        switch = row.locator('.app-switch')
+        self.page.locator('#toggle-sys-btn').focus()
+        for key, selected in (('Tab', 'true'), ('Shift+Tab', 'false')):
+            self.page.keyboard.press(key)
+            self.assertTrue(row.evaluate('(el) => el === document.activeElement'))
+            for action in ('focus', 'toggle'):
+                if action == 'toggle':
+                    self.page.keyboard.press('Space')
+                    self.assertEqual(row.get_attribute('aria-pressed'), selected)
+                rect = switch.bounding_box()
+                self.assertGreaterEqual(rect['y'], 0, (key, action))
+                self.assertLessEqual(rect['y'] + rect['height'], 422, (key, action))
+            self.page.keyboard.press('Tab')
+
+    def test_protection_knob_is_distinct_in_forced_colors(self):
+        self.open_picker()
+        row = self.page.locator('.app-item[data-pkg="com.test.app"]')
+        for theme in ('light', 'dark'):
+            self.page.emulate_media(forced_colors='active', color_scheme=theme)
+            for selected in ('false', 'true'):
+                self.assertEqual(row.get_attribute('aria-pressed'), selected)
+                track, knob = row.locator('.app-switch, .switch-knob').evaluate_all(
+                    '(els) => els.map(el => getComputedStyle(el).backgroundColor)'
+                )
+                self.assertNotEqual(track, knob, (theme, selected))
+                row.press('Space')
 
     def test_responsive_layout_touch_targets_and_keyboard_focus(self):
         for width in (320, 390, 600, 768, 1024, 1440):
