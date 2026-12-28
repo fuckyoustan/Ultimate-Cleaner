@@ -104,30 +104,55 @@ onBeforeUnmount(() => {
 <template>
     <div class="app-shell">
         <header class="app-header">
-            <h1>Ultimate Cleaner</h1>
+            <h1><UiIcon name="memory" />Ultimate Cleaner</h1>
             <label class="theme-control" for="theme-toggle">Theme
                 <select id="theme-toggle" v-model="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
             </label>
         </header>
         <main>
             <section v-show="view === 'cleaner'" id="view-home" aria-labelledby="cleaner-title">
-                <h2 id="cleaner-title" tabindex="-1">Cleaner</h2>
-                <p class="page-description">Manage memory and temporary files.</p>
+                <div class="page-heading">
+                    <span class="page-tile"><UiIcon name="cleaner" /></span>
+                    <div>
+                        <h2 id="cleaner-title" tabindex="-1">Cleaner</h2>
+                        <p class="page-description">Manage memory and temporary files.</p>
+                    </div>
+                </div>
                 <p v-if="initializing" class="loading-state" role="status">Loading cleaner settings…</p>
                 <div v-if="error" class="error-panel" role="alert"><p>{{ error }}</p><button type="button" class="tonal-button" :disabled="blocked" @click="initialize">Reload settings</button></div>
                 <section aria-labelledby="ram-title" class="control-section">
                     <h3 id="ram-title" class="section-label">Memory</h3>
                     <div class="settings-group">
-                        <div class="group-row"><div><strong>RAM cleanup</strong><p>Stops unprotected third-party apps and reclaims memory.</p></div></div>
-                        <div class="group-row level-row"><div class="level-caption">Compression level</div><div class="level-selector ram-levels" role="group" aria-label="RAM compression level"><button v-for="(label, level) in ramNames" :id="`btn-${level}`" :key="level" type="button" class="level-button" :aria-pressed="ramLevel === level" :disabled="blocked" @click="setLevel('ram', level)">{{ label }}</button></div></div>
+                        <div class="group-row tool-row">
+                            <UiIcon name="memory" />
+                            <div><strong>RAM cleanup</strong><p>Stops unprotected third-party apps and reclaims memory.</p></div>
+                        </div>
+                        <div class="group-row level-row">
+                            <div class="level-caption">Compression level</div>
+                            <div class="level-selector ram-levels" role="group" aria-label="RAM compression level">
+                                <button v-for="(label, level) in ramNames" :id="`btn-${level}`" :key="level" type="button" class="level-button" :aria-pressed="ramLevel === level" :disabled="blocked" @click="setLevel('ram', level)">
+                                    <UiIcon v-if="ramLevel === level" name="check" />{{ label }}
+                                </button>
+                            </div>
+                        </div>
                         <div class="group-row action-row"><button id="fetch" type="button" class="primary-button" :disabled="blocked" @click="clean('ram')">Clean RAM</button></div>
                     </div>
                 </section>
                 <section aria-labelledby="files-title" class="control-section">
                     <h3 id="files-title" class="section-label">Storage</h3>
                     <div class="settings-group">
-                        <div class="group-row"><div><strong>Temporary files</strong><p>{{ fileDescriptions[fileLevel] }}</p></div></div>
-                        <div class="group-row level-row"><div class="level-caption">Cleanup level</div><div class="level-selector file-levels" role="group" aria-label="Temporary file cleanup level"><button v-for="(label, level) in fileNames" :id="`file-level-${level}`" :key="level" type="button" class="level-button" :aria-pressed="fileLevel === level" :disabled="blocked" @click="setLevel('files', level)">{{ label }}</button></div></div>
+                        <div class="group-row tool-row">
+                            <UiIcon name="files" />
+                            <div><strong>Temporary files</strong><p>{{ fileDescriptions[fileLevel] }}</p></div>
+                        </div>
+                        <div class="group-row level-row">
+                            <div class="level-caption">Cleanup level</div>
+                            <div class="level-selector file-levels" role="group" aria-label="Temporary file cleanup level">
+                                <button v-for="(label, level) in fileNames" :id="`file-level-${level}`" :key="level" type="button" class="level-button" :aria-pressed="fileLevel === level" :disabled="blocked" @click="setLevel('files', level)">
+                                    <UiIcon v-if="fileLevel === level" name="check" />{{ label }}
+                                </button>
+                            </div>
+                        </div>
                         <div class="group-row action-row"><button id="clean-files" type="button" class="primary-button" :disabled="blocked" @click="clean('files')">Clean temporary files</button></div>
                     </div>
                     <p class="safety-note">Does not remove app data, databases, preferences, downloads, or media. Removing .nomedia may make media visible in gallery apps.</p>
@@ -135,16 +160,31 @@ onBeforeUnmount(() => {
                 <section aria-labelledby="apps-title" class="control-section">
                     <h3 id="apps-title" class="section-label">Applications</h3>
                     <div class="settings-group">
-                        <a id="edit-script-btn" href="#picker" class="group-row tool-row"><span><strong>Protected apps</strong><small>Choose apps to keep running</small></span><UiIcon name="forward" /></a>
-                        <div class="group-row stop-row"><div><strong>Stop third-party apps</strong><p>Stops third-party apps except Protected and reclaims memory. Notifications may pause until you reopen stopped apps.</p></div><button id="clr-lite-btn" type="button" class="tonal-button" :disabled="blocked" @click="clean('stop')">Stop apps</button></div>
+                        <a id="edit-script-btn" href="#picker" class="group-row tool-row">
+                            <UiIcon name="protected" />
+                            <span><strong>Protected apps</strong><small>Choose apps to keep running</small></span>
+                            <UiIcon name="forward" />
+                        </a>
+                        <div class="group-row stop-row">
+                            <div class="tool-row">
+                                <UiIcon name="apps" />
+                                <div><strong>Stop third-party apps</strong><p>Stops third-party apps except Protected and reclaims memory. Notifications may pause until you reopen stopped apps.</p></div>
+                            </div>
+                            <button id="clr-lite-btn" type="button" class="tonal-button" :disabled="blocked" @click="clean('stop')">Stop apps</button>
+                        </div>
                     </div>
                 </section>
                 <a href="#activity" class="activity-link">{{ busy || 'View activity output' }}<UiIcon name="forward" /></a>
             </section>
             <ProtectedApps v-if="view === 'picker'" @saving="saving = $event" @saved="goCleaner" @log="append" />
             <section v-show="view === 'activity'" id="view-activity" aria-labelledby="activity-title">
-                <h2 id="activity-title" tabindex="-1">Activity</h2>
-                <p class="page-description">Output from this WebUI session.</p>
+                <div class="page-heading">
+                    <span class="page-tile"><UiIcon name="activity" /></span>
+                    <div>
+                        <h2 id="activity-title" tabindex="-1">Activity</h2>
+                        <p class="page-description">Output from this WebUI session.</p>
+                    </div>
+                </div>
                 <div class="activity-toolbar"><label for="output-size">Text size <select id="output-size" v-model.number="fontSize"><option :value="12">Small</option><option :value="14">Default</option><option :value="18">Large</option></select></label><button type="button" class="clear-terminal tonal-button" @click="output = []">Clear output</button></div>
                 <p v-if="!output.length && !busy" class="activity-empty">No activity yet. Run a cleanup from Cleaner to see its output here.</p>
                 <div ref="outputElement" class="output-terminal-content" role="log" aria-label="Cleaner output" :style="{ fontSize: `${fontSize}px` }"><p v-for="(line, index) in output" :key="index">{{ line }}</p></div>

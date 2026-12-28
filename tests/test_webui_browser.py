@@ -342,6 +342,50 @@ class WebUiBrowserTests(unittest.TestCase):
         self.assertEqual(row.locator('img[onerror]').count(), 0)
         self.assertFalse(self.page.evaluate('!!window.labelInjected'))
 
+    def test_pingpimp_bar_and_controls(self):
+        self.page.set_viewport_size({'width': 768, 'height': 700})
+        nav = self.page.locator('.bottom-nav')
+        header = self.page.locator('.app-header')
+        last = self.page.locator('.activity-link')
+        self.assertEqual(nav.bounding_box()['width'], 768)
+        self.assertEqual(nav.bounding_box()['height'], 80)
+        self.assertLessEqual(self.page.locator('main').bounding_box()['width'], 500)
+        indicator = nav.locator('[aria-current="page"] .nav-symbol').bounding_box()
+        self.assertEqual((indicator['width'], indicator['height']), (64, 36))
+        self.assertEqual(header.bounding_box()['height'], 76)
+        self.assertEqual(self.page.locator('#view-home .page-tile').bounding_box()['width'], 48)
+        self.page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+        self.assertGreater(self.page.evaluate('scrollY'), 0)
+        self.assertEqual(header.bounding_box()['y'], 0)
+        self.assertLessEqual(last.bounding_box()['y'] + last.bounding_box()['height'], nav.bounding_box()['y'])
+        self.assertEqual(self.page.locator('.level-button svg').count(), 2)
+        self.page.locator('#btn-1').click()
+        self.page.locator('#btn-1 svg').wait_for()
+        self.assertEqual(self.page.locator('#btn-3 svg').count(), 0)
+        self.assertEqual(self.page.locator('#file-level-0 svg').count(), 1)
+
+    def test_pingpimp_protection_switch(self):
+        self.page.set_viewport_size({'width': 320, 'height': 640})
+        self.page.evaluate("testBridge.label = 'LongName'.repeat(12)")
+        self.open_picker()
+        row = self.page.locator('.app-item[data-pkg="com.test.app"]')
+        switch = row.locator('.app-switch')
+        self.assertEqual(switch.count(), 1)
+        self.assertEqual(switch.bounding_box()['width'], 47)
+        self.assertEqual(switch.bounding_box()['height'], 28)
+        self.assertEqual(row.locator('.app-icon').bounding_box()['width'], 46)
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 320)
+        knob = switch.locator('.switch-knob')
+        off = knob.bounding_box()['x']
+        row.press('Space')
+        self.assertEqual(row.get_attribute('aria-pressed'), 'true')
+        self.assertGreater(knob.bounding_box()['x'], off)
+        self.page.locator('#toggle-sys-btn').click()
+        locked = self.page.locator('.app-item[data-pkg="com.android.systemui"]')
+        self.assertTrue(locked.is_disabled())
+        self.assertEqual(locked.get_attribute('aria-pressed'), 'true')
+        self.assertEqual(locked.locator('.switch-knob').bounding_box()['x'], knob.bounding_box()['x'])
+
     def test_responsive_layout_touch_targets_and_keyboard_focus(self):
         for width in (320, 390, 600, 768, 1024, 1440):
             self.page.set_viewport_size({'width': width, 'height': 900})
@@ -370,6 +414,20 @@ class WebUiBrowserTests(unittest.TestCase):
         self.page.keyboard.press('Tab')
         self.assertEqual(self.page.evaluate('document.activeElement.id'), 'toggle-sys-btn')
         self.assertNotEqual(self.page.locator('#toggle-sys-btn').evaluate('(el) => getComputedStyle(el).outlineStyle'), 'none')
+
+    def test_pingpimp_bars_leave_keyboard_focus_visible_at_large_text_sizes(self):
+        self.page.evaluate("document.documentElement.style.fontSize = '200%'")
+        for width, height in ((320, 640), (195, 422)):
+            self.page.set_viewport_size({'width': width, 'height': height})
+            self.page.locator('#theme-toggle').focus()
+            for control in self.page.locator('#view-home :is(button, a):visible').all():
+                self.page.keyboard.press('Tab')
+                self.assertTrue(control.evaluate('(el) => el === document.activeElement'))
+                rect = control.bounding_box()
+                header = self.page.locator('header').bounding_box()
+                nav = self.page.locator('nav').bounding_box()
+                self.assertGreaterEqual(rect['y'], max(0, header['y'] + header['height']))
+                self.assertLessEqual(rect['y'] + rect['height'], min(height, nav['y']))
 
     def test_level_labels_reflow_at_two_hundred_percent_text_size(self):
         self.page.evaluate("document.documentElement.style.fontSize = '200%'")

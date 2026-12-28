@@ -67,17 +67,20 @@ onMounted(reload);
 <template>
     <section id="view-picker" aria-labelledby="picker-title-text">
         <div class="page-heading">
-            <a id="btn-back-home" class="icon-button" href="#cleaner" aria-label="Back to Cleaner" :aria-disabled="saving" @click="saving && $event.preventDefault()"><UiIcon name="back" /></a>
-            <h2 id="picker-title-text" tabindex="-1">Protected apps</h2>
+            <a id="btn-back-home" class="page-tile" href="#cleaner" aria-label="Back to Cleaner" :aria-disabled="saving" @click="saving && $event.preventDefault()"><UiIcon name="back" /></a>
+            <div>
+                <h2 id="picker-title-text" tabindex="-1">Protected apps</h2>
+                <p class="page-description">Choose apps to keep running. Core services and your launcher are always protected.</p>
+            </div>
         </div>
-        <p class="page-description">Choose apps to keep running. Core services and your launcher are always protected.</p>
         <label class="search-label" for="app-search">Search applications</label>
         <div class="search-field">
+            <UiIcon name="search" />
             <input id="app-search" ref="search" v-model="query" type="search" placeholder="App name or package" autocomplete="off" :disabled="saving">
             <button v-if="query" id="clear-search-btn" type="button" aria-label="Clear search" @click="clearSearch">×</button>
         </div>
         <div class="list-toolbar">
-            <button id="toggle-sys-btn" type="button" class="filter-button" :aria-pressed="showSystem" :disabled="saving" @click="showSystem = !showSystem">{{ showSystem ? '✓ ' : '' }}System apps</button>
+            <button id="toggle-sys-btn" type="button" class="filter-button" :aria-pressed="showSystem" :disabled="saving" @click="showSystem = !showSystem"><UiIcon v-if="showSystem" name="check" />System apps</button>
             <span id="selected-count" role="status">{{ loaded ? `${selected.size} apps protected` : 'Not loaded yet' }}</span>
         </div>
         <div id="app-list-container" :aria-busy="loading">
@@ -89,14 +92,14 @@ onMounted(reload);
             <template v-else>
                 <p v-if="!filtered.length" class="empty-msg loading-state">{{ query ? 'No matching applications found. Try another name or package.' : 'No apps to show. Turn on System apps to see protected services.' }}</p>
                 <div v-else class="settings-group app-list">
-                    <button v-for="app in filtered" :key="app.pkg" type="button" class="app-item group-row" :class="{ 'selected-excluded': selected.has(app.pkg), locked: app.isLocked }" :data-pkg="app.pkg" :aria-pressed="selected.has(app.pkg)" :disabled="app.isLocked || saving" @click="toggle(app)">
+                    <button v-for="app in filtered" :key="app.pkg" type="button" class="app-item group-row" :class="{ locked: app.isLocked }" :data-pkg="app.pkg" :aria-pressed="selected.has(app.pkg)" :disabled="app.isLocked || saving" @click="toggle(app)">
                         <AppIcon :pkg="app.pkg" :label="app.label" />
                         <span class="app-info">
                             <span class="app-name">{{ app.label }}</span>
                             <span class="app-pkg">{{ app.pkg }}</span>
                             <span v-if="app.isLocked" class="locked-label">Always protected</span>
                         </span>
-                        <span class="app-checkbox" aria-hidden="true">{{ selected.has(app.pkg) ? '✓' : '' }}</span>
+                        <span class="app-switch" aria-hidden="true"><span class="switch-knob"></span></span>
                     </button>
                 </div>
             </template>
