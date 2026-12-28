@@ -12,68 +12,46 @@ if [ -f "$LOCKFILE" ]; then
 fi
 echo $$ > "$LOCKFILE"
 trap 'rm -f "$LOCKFILE"' EXIT INT TERM
-# 2. READ CONFIG & FETCH PROCESSES (With timeout to prevent freeze)
-EXCLUDE_PACKAGE=$(tr '\r\n' '  ' < "$MODPATH/exclude_list.txt" 2>/dev/null)
-INCLUDE_PACKAGE=$(tr '\r\n' '  ' < "$MODPATH/include_list.txt" 2>/dev/null)
-# Timeout 3s for pm to prevent freeze if PackageManager is busy
-USER_APPS=$(timeout 3 pm list packages -e -3 2>/dev/null | sed 's/package://g')
-# Timeout 2s for Top App detection (Anti-deadlock dumpsys)
+# 2. READ CONFIG
+EXCLUDE_PACKAGE=""
+if [ -e "$MODPATH/exclude_list.txt" ]; then
+    EXCLUDE_PACKAGE=$(tr '\r\n\t' '   ' < "$MODPATH/exclude_list.txt" 2>/dev/null) || exit 1
+fi
+USER_APPS=$(timeout 3 pm list packages -e -3 2>/dev/null) || exit 1
+USER_APPS=$(printf '%s\n' "$USER_APPS" | sed 's/^package://')
+valid_package() {
+    printf '%s\n' "$1" | grep -Eq '^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$'
+}
 TOP_APP=$(timeout 2 dumpsys activity activities 2>/dev/null | awk '/topResumedActivity/ && !d { for(i=1;i<=NF;i++) if ($i ~ /\//) { split($i,a,"/"); print a[1]; d=1; break } }')
-[ -z "$TOP_APP" ] && TOP_APP=$(timeout 1 dumpsys window 2>/dev/null | grep mCurrentFocus | tail -n 1 | grep -oE '[a-zA-Z0-9._]+/[a-zA-Z0-9._]+' | cut -d/ -f1)
+if ! valid_package "$TOP_APP"; then
+    TOP_APP=$(timeout 1 dumpsys window 2>/dev/null | grep mCurrentFocus | tail -n 1 | grep -oE '[a-zA-Z0-9._]+/[a-zA-Z0-9._]+' | cut -d/ -f1)
+fi
+if ! valid_package "$TOP_APP"; then
+    echo "Cannot detect the foreground app; stopping aborted."
+    exit 1
+fi
 EXCLUDE_PACKAGE="$EXCLUDE_PACKAGE $TOP_APP android com.android.systemui com.android.phone"
-echo "Top App Protected: ${TOP_APP:-None}"
-echo "Scanning running processes in RAM..."
-# Snapshot running processes once for maximum speed
-ALL_PROCESSES=$(ps -A)
+echo "Top App Protected: $TOP_APP"
+ALL_PROCESSES=$(ps -A) || exit 1
 SKIPPED=""
-# BLOCK 1: USER APPS (am force-stop + SIGKILL 9)
-echo "----------------------------------"
-echo "Stopping & killing active apps..."
+echo "Stopping third-party apps except Protected..."
 for PACKAGE in $USER_APPS; do
-    # Validate package name (must contain a dot)
-    case "$PACKAGE" in *.*) ;; *) continue ;; esac
-    # Check if excluded or Top App
+    valid_package "$PACKAGE" || continue
     case " $EXCLUDE_PACKAGE " in
         *" $PACKAGE "*)
             SKIPPED="$SKIPPED $PACKAGE"
             continue
             ;;
     esac
-    # Skip immediately if NOT running in RAM
-    if ! echo "$ALL_PROCESSES" | grep -q "$PACKAGE"; then
-        continue
-    fi
-    echo "Stop & SIGKILL user app: $PACKAGE"
-    # Step 1: Detach from ActivityManager cleanly
+    echo "Force-stop: $PACKAGE"
     am force-stop "$PACKAGE" >/dev/null 2>&1
-    # Step 2: Kill remaining background / native workers with Signal 9
-    killall -9 "$PACKAGE" 2>/dev/null
-    pkill -9 -f "$PACKAGE" 2>/dev/null
-done
-if [ -n "$INCLUDE_PACKAGE" ]; then
-    echo "----------------------------------"
-    echo "Force killing included list (SIGKILL 9)..."
-    for PACKAGE in $INCLUDE_PACKAGE; do
-        # Validate package name
-        case "$PACKAGE" in *.*) ;; *) continue ;; esac
-        # Absolute protection: Exclude & Top App MUST NEVER be killed
-        case " $EXCLUDE_PACKAGE " in
-            *" $PACKAGE "*)
-                echo "Protected (Skipping): $PACKAGE"
-                continue
-                ;;
-        esac
-        # Skip immediately if NOT running in RAM
-        if ! echo "$ALL_PROCESSES" | grep -q "$PACKAGE"; then
-            continue
-        fi
-        echo "SIGKILL 9: $PACKAGE"
+    if printf '%s\n' "$ALL_PROCESSES" | awk -v pkg="$PACKAGE" '{ for (i=1; i<=NF; i++) if ($i == pkg || index($i, pkg ":") == 1) found=1 } END { exit !found }'; then
         killall -9 "$PACKAGE" 2>/dev/null
-        pkill -9 -f "$PACKAGE" 2>/dev/null
-    done
-fi
+        pkill -9 -x "$PACKAGE" 2>/dev/null
+    fi
+done
 echo "=================================="
-echo "Done: Running apps processed. Skipped:${SKIPPED:- (none)}"
+echo "Done: Third-party apps processed. Skipped:${SKIPPED:- (none)}"
 sleep 1
 
 

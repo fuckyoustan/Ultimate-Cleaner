@@ -1,3 +1,9 @@
 __pycache__/
 *.py[cod]
 .antislop-pixel/
+build/
+native/build/
+*.zip
+native/ultimate-cleaner
+node_modules/
+dist/

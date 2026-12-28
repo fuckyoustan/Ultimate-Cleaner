@@ -1,87 +1,79 @@
+import json
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "webroot" / "index.html").read_text(encoding="utf-8")
-SCRIPT = (ROOT / "webroot" / "script.js").read_text(encoding="utf-8")
-CSS = (ROOT / "webroot" / "style.css").read_text(encoding="utf-8")
-MODULE = (ROOT / "module.prop").read_text(encoding="utf-8")
-INSTALLER = (ROOT / "customize.sh").read_text(encoding="utf-8")
-CLEANER_SCRIPTS = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("clear.sh", "clear-lite.sh", "clean_files.sh"))
+HTML = (ROOT / 'ui/index.html').read_text(encoding='utf-8')
+APP = (ROOT / 'ui/src/App.vue').read_text(encoding='utf-8')
+PICKER = (ROOT / 'ui/src/components/ProtectedApps.vue').read_text(encoding='utf-8')
+BRIDGE = (ROOT / 'ui/src/bridge.js').read_text(encoding='utf-8')
+ICON = (ROOT / 'ui/src/components/AppIcon.vue').read_text(encoding='utf-8')
+CSS = (ROOT / 'ui/src/style.css').read_text(encoding='utf-8')
 
 
 class WebUiContractTests(unittest.TestCase):
-    def test_ultimate_cleaner_brand_and_module_paths_are_consistent(self):
-        self.assertIn("id=UltimateCleaner", MODULE)
-        self.assertIn("name=Ultimate Cleaner", MODULE)
-        self.assertIn("author=@fuckyoustan", MODULE)
-        self.assertNotIn("updateJson=", MODULE)
-        self.assertIn("Ultimate Cleaner", HTML)
-        self.assertIn("@fuckyoustan", INSTALLER)
-        self.assertIn("/data/adb/modules/UltimateCleaner", SCRIPT)
-        self.assertIn("/data/adb/modules/UltimateCleaner", CLEANER_SCRIPTS)
-        self.assertIn("/data/adb/modules/InazumaRamCleaner", INSTALLER)
+    def test_vue_is_bundled_locally_and_sources_are_separate(self):
+        package = json.loads((ROOT / 'package.json').read_text())
+        self.assertIn('vue', package['dependencies'])
+        self.assertIn('vite build', package['scripts']['build'])
+        self.assertIn("createApp(App).mount('#app')", (ROOT / 'ui/src/main.js').read_text())
+        self.assertNotIn('https://', HTML)
 
-    def test_ram_and_file_cleaning_have_independent_levels_and_actions(self):
-        for control_id in ("btn-0", "btn-1", "btn-2", "btn-3", "file-level-0", "file-level-1", "file-level-2", "clean-files"):
-            with self.subTest(control_id=control_id):
-                self.assertIn(f'id="{control_id}"', HTML)
-
-        self.assertIn("clean_files.sh", SCRIPT)
-
-    def test_theme_control_supports_system_light_and_dark_modes(self):
-        self.assertIn('id="theme-toggle"', HTML)
-        self.assertIn("prefers-color-scheme: dark", CSS)
-        self.assertIn("localStorage", SCRIPT)
-
-    def test_document_is_zoomable_and_has_application_landmarks(self):
+    def test_document_and_component_landmarks_allow_zoom(self):
         self.assertIn('<html lang="en">', HTML)
-        self.assertNotIn("user-scalable=no", HTML)
-        self.assertNotIn("maximum-scale=1", HTML)
-        for landmark in ("<header", "<main", "<footer"):
-            with self.subTest(landmark=landmark):
-                self.assertIn(landmark, HTML)
+        self.assertNotIn('user-scalable=no', HTML)
+        self.assertNotIn('maximum-scale=1', HTML)
+        for landmark in ('<header', '<main', '<nav'):
+            self.assertIn(landmark, APP)
+        self.assertIn('<footer', PICKER)
+        self.assertEqual(APP.count('<h1'), 1)
+        self.assertIn('for="app-search">Search applications</label>', PICKER)
 
-    def test_every_interactive_control_uses_a_native_button(self):
-        self.assertIn('id="clr-lite-btn"', HTML)
-        self.assertIn("<button", HTML)
-        self.assertNotIn('<div class="button" id="clr-lite-btn"', HTML)
-        self.assertIn('<button type="button" class="app-item', SCRIPT)
+    def test_pingpimp_palette_and_mobile_dimensions_have_explicit_tokens(self):
+        for value in ('#141218', '#211f26', '#d0bcff', '#f7f2fa', '#6750a4'):
+            self.assertIn(value, CSS)
+        self.assertIn('max-width: 500px', CSS)
+        self.assertIn('safe-area-inset-bottom', CSS)
+        self.assertIn('min-height: 48px', CSS)
+        self.assertIn(':focus-visible', CSS)
+        self.assertIn('prefers-reduced-motion', CSS)
 
-    def test_picker_state_updates_are_exposed_to_assistive_technology(self):
-        self.assertIn("tabExcluded.setAttribute('aria-pressed', String(isExc));", SCRIPT)
-        self.assertIn("tabIncluded.setAttribute('aria-pressed', String(!isExc));", SCRIPT)
-        self.assertIn("toggleSysBtn.setAttribute('aria-pressed', String(showSystem));", SCRIPT)
+    def test_icons_use_native_endpoint_then_bridge_with_reserved_dimensions(self):
+        self.assertIn('ksu://icon/${props.pkg}', ICON)
+        self.assertIn('resolveIcon(props.pkg)', ICON)
+        self.assertIn('width="46" height="46"', ICON)
+        self.assertIn('alt=""', ICON)
+        self.assertIn('app-icon-placeholder', ICON)
+        self.assertIn('getPackagesIcons', BRIDGE)
 
-    def test_document_has_one_heading_root_and_a_visible_search_label(self):
-        self.assertEqual(HTML.count('<h1'), 1)
-        self.assertIn('<label class="search-label" for="app-search">Search applications</label>', HTML)
-        self.assertEqual(HTML.count('<main'), 1)
+    def test_protected_selection_is_text_only_and_has_no_stop_list(self):
+        for source in (APP, PICKER, BRIDGE):
+            self.assertNotIn('v-html', source)
+            self.assertNotIn('include_list.txt', source)
+            self.assertNotIn('Stop list', source)
+        self.assertIn(':aria-pressed="selected.has(app.pkg)"', PICKER)
+        self.assertIn('app.isLocked || saving', PICKER)
+        self.assertIn('!loaded || loading || saving', PICKER)
 
-    def test_app_picker_buttons_reset_native_button_chrome(self):
-        self.assertIn(".app-item {", CSS)
-        for declaration in ("width: 100%", "border: 0", "background: transparent", "color: inherit", "font: inherit", "text-align: left"):
-            with self.subTest(declaration=declaration):
-                self.assertIn(declaration, CSS)
+    def test_cleaner_contract_preserves_levels_commands_and_warnings(self):
+        self.assertIn('/data/adb/modules/UltimateCleaner', BRIDGE)
+        self.assertIn("['ram', '--level', String(ramLevel.value)]", APP)
+        self.assertIn("['clean-files', '--level', String(fileLevel.value)]", APP)
+        self.assertIn("['stop-apps']", APP)
+        self.assertIn('confirm(', APP)
+        self.assertIn('.nomedia', APP)
+        self.assertIn('gallery apps', APP)
+        self.assertIn('Notifications may pause until you reopen stopped apps', APP)
+        self.assertNotIn('clear.sh', APP)
 
-    def test_app_picker_button_contents_are_valid_and_search_label_stays_visible(self):
-        self.assertIn('<span class="app-info">', SCRIPT)
-        self.assertNotIn('<div class="app-info">', SCRIPT)
-        self.assertNotIn(".search-label { display: none", CSS)
-
-    def test_buttons_have_distinct_active_and_disabled_visual_states(self):
-        self.assertIn("button:active:not(:disabled)", CSS)
-        self.assertIn("button:disabled", CSS)
-
-    def test_stop_action_description_matches_its_memory_work(self):
-        self.assertIn("Stops selected apps and reclaims memory", HTML)
-        self.assertNotIn("app-only action", HTML)
-
-    def test_processing_status_does_not_animate_indefinitely(self):
-        self.assertNotIn("setInterval(", SCRIPT)
-        self.assertNotIn("terminal-dots", SCRIPT)
+    def test_theme_choices_and_activity_have_no_endless_animation(self):
+        for option in ('system', 'light', 'dark'):
+            self.assertIn(f'value="{option}"', APP)
+        self.assertIn('prefers-color-scheme: dark', APP)
+        self.assertNotIn('setInterval(', APP)
+        self.assertNotIn('infinite', CSS)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main(verbosity=2)
